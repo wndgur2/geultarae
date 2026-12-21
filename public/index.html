@@ -68,6 +68,7 @@
   <aside aria-label="피드 탐색">
     <a href="#home"><i data-icon="home"></i>홈</a>
     <a href="#new"><i data-icon="spark"></i>최신</a>
+    <a href="#following"><i data-icon="follow"></i>구독</a>
     <a href="#history"><i data-icon="history"></i>읽은 기록</a>
     <a href="#library"><i data-icon="save"></i>저장함</a>
   </aside>
@@ -76,14 +77,9 @@
       <section id="authorPage" aria-label="작가 프로필" hidden></section>
       <div class="filters">
         <div id="genres" aria-label="분야"></div>
-        <select aria-label="정렬">
-          <option>기본순</option>
-          <option>최신순</option>
-          <option>제목순</option>
-          <option>짧은 글부터</option>
-        </select>
       </div>
       <h1 id="feedTitle" hidden></h1>
+      <div id="subscribedAuthors" hidden aria-label="구독 작가"></div>
       <div id="grid"></div>
       <button class="ds-btn ds-btn--secondary" id="more" hidden>더 보기</button>
     </section>

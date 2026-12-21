@@ -166,15 +166,6 @@ main {
 #genres button:focus-visible {
   outline-offset: -3px;
 }
-#catalog select {
-  font-size: 14px;
-  font-weight: 550;
-  color: var(--ds-ink-2);
-  width: 92px;
-  text-align: right;
-  flex-shrink: 0;
-  text-overflow: ellipsis;
-}
 #catalog h1 {
   font-size: 24px;
   margin: 0 0 20px;
@@ -480,9 +471,6 @@ footer select {
   #account span {
     display: none;
   }
-  #catalog select {
-    width: 72px;
-  }
 }
 @media (max-width: 800px) {
   :root {
@@ -495,6 +483,9 @@ footer select {
   nav {
     gap: 8px;
     padding-inline: 16px;
+  }
+  .ds-toasts {
+    bottom: 66px;
   }
   aside {
     width: 100%;
@@ -577,11 +568,6 @@ footer select {
     content: "";
     flex: 0 0 11px;
   }
-  #catalog select {
-    font-size: 13px;
-    min-height: 44px;
-    width: 67px;
-  }
   #grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px 16px;
@@ -607,15 +593,6 @@ footer select {
   left: 0;
   background: #ef592f;
   box-shadow: 0 -1px 4px #0002;
-}
-#catalog select {
-  width: auto;
-  max-width: 110px;
-}
-@media (max-width: 640px) {
-  #catalog select {
-    max-width: 78px;
-  }
 }
 .byline .name {
   display: block;
@@ -798,5 +775,52 @@ footer select {
   #catalog.authorView #feedTitle {
     font-size: 19px;
     margin-bottom: 14px;
+  }
+}
+
+#subscribedAuthors {
+  display: flex;
+  overflow-x: auto;
+  gap: 8px;
+  margin: -4px 0 20px;
+  padding: 4px 2px;
+}
+#subscribedAuthors a {
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: 30px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 10px 16px;
+}
+#subscribedAuthors a:hover {
+  text-decoration: underline;
+}
+.reason {
+  display: block;
+  font-size: 13px;
+  margin-top: 7px;
+  font-weight: 600;
+  color: var(--ds-accent-ink);
+}
+.reason:before {
+  content: "✦";
+  margin-right: 5px;
+  color: var(--brand-red);
+}
+.authorActions {
+  max-width: 270px;
+}
+@media (max-width: 700px) {
+  .authorActions {
+    max-width: none;
+  }
+  .authorActions .ds-btn {
+    padding-inline: 13px;
+  }
+  .reason {
+    font-size: 12px;
   }
 }

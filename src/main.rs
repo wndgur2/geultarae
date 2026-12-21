@@ -118,8 +118,13 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                     FROM shelf WHERE user=?",
                     [&user],
                 )?;
+                let following = list(
+                    &c,
+                    "SELECT json_quote(author) FROM subscriptions WHERE user=?",
+                    [&user],
+                )?;
                 let contact = env::var("YB_CONTACT").unwrap_or_default();
-                Ok(json!({"name":user,"admin":admin,"contact":contact,"shelf":shelf}))
+                Ok(json!({"name":user,"admin":admin,"contact":contact,"shelf":shelf,"following":following}))
             }
             "books" => list(
                 &c,

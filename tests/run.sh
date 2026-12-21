@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 node tests/originals.mjs
+node tests/recommend.mjs
 mkdir -p work
 export YB_DATA=$(mktemp -d "$PWD/work/test.XXXXXX")
 export YB_BIND=127.0.0.1:4273

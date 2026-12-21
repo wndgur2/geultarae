@@ -29,4 +29,14 @@ END;
 -- Also covers books written by a previous release during a rollback.
 INSERT OR IGNORE INTO authors(user,pen)
 SELECT DISTINCT user,json_extract(meta,'$.author') FROM books;
-PRAGMA user_version=2;
+CREATE TABLE IF NOT EXISTS subscriptions(
+    user TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
+    author TEXT NOT NULL,
+    PRIMARY KEY(user,author)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS subscribed_author ON subscriptions(author);
+-- Original authors s0..s8 are bundled with the client.
+CREATE TRIGGER IF NOT EXISTS remove_subscriptions AFTER DELETE ON authors BEGIN
+    DELETE FROM subscriptions WHERE author=OLD.id;
+END;
+PRAGMA user_version=3;

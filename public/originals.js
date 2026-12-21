@@ -1,3 +1,15 @@
+// Editorial topics also cover material beyond the opening paragraph.
+const topics = [
+  ["가족", "기록", "자연"],
+  ["가족", "기억", "성장"],
+  ["일과 배움", "관계", "기록"],
+  ["관계", "일상"],
+  ["우주", "가족", "기록"],
+  ["일과 배움", "일상", "성장"],
+  ["여행", "일상"],
+  ["가족", "기억"],
+  ["여행", "자연"],
+];
 export const originals = [
   [
     "숲의 안쪽",
@@ -64,6 +76,7 @@ export const originals = [
   ],
 ].map(([title, author, genre, chars, excerpt], i) => ({
   title,
+  topics: topics[i],
   author,
   genre,
   chars,
