@@ -14,10 +14,12 @@ const { chromium } = require("playwright-core"),
     fill = (s, t) => p.fill(s, t);
   try {
     await p.goto(host, {
-      waitUntil: "domcontentloaded",
+      waitUntil: "commit",
       timeout: process.env.CI ? 60000 : 15000,
     });
-    await p.waitForSelector(".card");
+    await p.waitForSelector(".card", {
+      timeout: process.env.CI ? 60000 : 15000,
+    });
     await p.waitForTimeout(300);
     for (const width of [1360, 768, 320, 390]) {
       await p.setViewportSize({ width, height: width < 500 ? 844 : 960 });

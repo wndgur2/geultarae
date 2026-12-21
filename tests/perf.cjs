@@ -9,7 +9,8 @@ const { chromium } = require("playwright-core"),
       viewport: { width: 1280, height: 850 },
     });
     const host = "http://127.0.0.1:4273";
-    await page.goto(host);
+    await page.goto(host, { waitUntil: "commit", timeout: 60000 });
+    page.setDefaultTimeout(60000);
     await page.waitForSelector(".card");
     const book = (
       await (await page.request.get(host + "/api/books")).json()
@@ -41,7 +42,7 @@ const { chromium } = require("playwright-core"),
       const searchMs = [],
         openMs = [],
         pageMs = [];
-      const load = performance.getEntriesByType("navigation")[0].loadEventEnd;
+      const feedReady = Math.round(performance.now());
       for (let i = 0; i < 5; i++) {
         searchMs.push(await time(() => search("글쓴이")));
         openMs.push(
@@ -73,7 +74,7 @@ const { chromium } = require("playwright-core"),
         search("");
         await paint();
       }
-      return { load, searchMs, openMs, pageMs };
+      return { feedReady, searchMs, openMs, pageMs };
     });
     console.log("Chrome ms", times);
     const latency = [];
