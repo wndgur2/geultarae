@@ -60,6 +60,46 @@ const body = () => fetch(base + "/data/" + id + "/0.txt");
 assert.match(await (await body()).text(), /한글/);
 const feed = await call("books");
 assert.equal(feed.length, 1);
+const aid = book.authorId;
+assert.match(aid, /^[a-f0-9]{32}$/);
+assert.equal(feed[0].authorId, aid);
+const subscription = { id: aid, following: true };
+await call("subscribe", "", subscription, 401);
+await call("subscribe", reader, { id: "s9", following: true }, 404);
+await call("subscribe", reader, { id: aid, following: "no" }, 400);
+await call("subscribe", reader, subscription);
+await call("subscribe", reader, subscription);
+assert.deepEqual((await call("me", reader)).following, [aid]);
+assert.deepEqual((await call("me", author)).following, []);
+await call("subscribe", reader, { ...subscription, following: false });
+assert.deepEqual((await call("me", reader)).following, []);
+await call("subscribe", reader, { id: "s1", following: true });
+assert.deepEqual((await call("me", reader)).following, ["s1"]);
+const profile = "authors/" + aid;
+const change = { id: aid, bio: "한 문장씩 씁니다." };
+await call("profile", "", change, 401);
+await call("profile", reader, change, 404);
+await call("profile", author, { ...change, bio: "가".repeat(301) }, 400);
+await call("profile", author, change);
+assert.deepEqual(await call(profile), { bio: change.bio, owner: false });
+assert.equal((await call(profile, author)).owner, true);
+const shorts = [];
+for (const user of [author, reader]) {
+  const draft = await call("import", user, "단편 원고입니다.", 200, {
+    "X-Format": "txt",
+  });
+  shorts.push(await call("publish", user, { ...meta, id: draft.id }));
+}
+assert.equal(shorts[0].authorId, aid);
+assert.notEqual(shorts[1].authorId, aid);
+await call("edit", author, { ...meta, id: shorts[0].id, author: "다른 필명" });
+assert.notEqual(
+  (await call("books")).find((b) => b.id === shorts[0].id).authorId,
+  aid,
+);
+await call("remove", author, { id: shorts[0].id });
+await call("remove", reader, { id: shorts[1].id });
+await call("authors/" + shorts[1].authorId, "", undefined, 404);
 assert.equal(feed[0].excerpt.length, 170);
 assert.ok(feed[0].chars > 3000000);
 await call("edit", reader, meta, 404);
@@ -67,6 +107,12 @@ await call("remove", reader, { id }, 404);
 await call("sync", reader, { id: "s0", pos: [9, 0.5], saved: true });
 assert.equal((await call("me", reader)).shelf[0].pos, "[9,0.5]");
 await call("sync", reader, { id: "s0", pos: [10, 0], saved: true }, 400);
+await call("sync", reader, { id: "s0", pos: [0, 0, 2], saved: false });
+assert.deepEqual(
+  JSON.parse((await call("me", reader)).shelf[0].pos),
+  [0, 0, 2],
+);
+await call("sync", reader, { id: "s0", pos: [0, 0, 3], saved: false }, 400);
 await call("sync", reader, { id: "s0", pos: null, saved: false });
 await call("sync", reader, { id, pos: [2, 0.4], saved: true });
 assert.equal((await call("me", reader)).shelf[0].pos, "[2,0.4]");
@@ -77,7 +123,10 @@ await call("moderate", reader, { id, decision: "hide" }, 404);
 await call("moderate", admin, { id, decision: "hide" });
 assert.equal((await body()).status, 404);
 assert.equal((await call("books")).length, 0);
+await call(profile, "", undefined, 404);
+await call("subscribe", reader, subscription, 404);
 await call("moderate", admin, { id, decision: "restore" });
+assert.equal((await call(profile)).bio, change.bio);
 assert.equal((await body()).status, 200);
 const backup = resolve(process.env.YB_DATA, "snapshot.db");
 execFileSync(exe, ["--backup", backup]);
