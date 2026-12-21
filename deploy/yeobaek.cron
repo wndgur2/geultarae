@@ -1,0 +1,2 @@
+# Host uses UTC. Run backup inside the application container as the unprivileged app user.
+10 3 * * * ubuntu cd /opt/yeobaek && /usr/bin/flock -n .deploy.lock /usr/bin/docker compose exec -T app sh ./backup.sh >> /opt/yeobaek/backup.log 2>&1
