@@ -1,0 +1,48 @@
+name: Verify post-merge trigger
+# A token-initiated merge can suppress the push event. Reconcile metadata
+# only. No checkout, artifact download or PR-controlled code runs here.
+on:
+  workflow_run:
+    workflows: [Yeobaek]
+    types: [completed]
+permissions: {}
+jobs:
+  reconcile:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0].base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Ensure the merged main SHA has a run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          for _ in {1..12}; do
+            info=$(gh api "$api/pulls/$PR")
+            [[ $(jq -r .head.sha <<<"$info") == "$TESTED" ]] || exit 0
+            if [[ $(jq -r .merged <<<"$info") == true ]]; then
+              sha=$(jq -r .merge_commit_sha <<<"$info")
+              sleep 10
+              [[ $(gh api "$api/commits/main" --jq .sha) == "$sha" ]] || exit 0
+              count=$(gh api "$api/actions/workflows/pipeline.yml/runs?head_sha=$sha&branch=main" --jq '.total_count')
+              if [[ $count == 0 ]]; then
+                gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref main
+              fi
+              exit 0
+            fi
+            [[ $(jq -r .auto_merge <<<"$info") != null ]] || exit 0
+            sleep 5
+          done
+          echo 'Merge still pending. Check required status checks.' >&2
+          exit 1

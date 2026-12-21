@@ -55,3 +55,4 @@ docker compose exec -T app ./yeobaek --admin ACCOUNT_NAME
 - main에 반영된 커밋을 다시 검증하고 GHCR 이미지의 digest로 배포합니다. production 환경은 main만 허용합니다. DEPLOY_HOST, DEPLOY_USER, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY는 환경 시크릿입니다. GHCR 인증은 해당 실행의 임시 토큰을 사용합니다.
 - 서버의 /opt/yeobaek/deploy.sh는 운영자가 별도 설치하는 신뢰 경계입니다. 전용 SSH 공개키에는 `restrict,command="/opt/yeobaek/deploy.sh"`를 붙입니다. 스크립트 변경은 자동으로 서버에 복사되지 않습니다. 저장소와 커밋 라벨, CPU를 확인한 뒤 SQLite를 백업합니다. 교체 실패 시 이전 이미지로 복구합니다. 데이터베이스를 과거 시점으로 되돌리지는 않습니다.
 - 재시도는 Actions의 Yeobaek에서 main으로 Run workflow를 실행합니다. 운영 서버의 /opt/yeobaek/current-revision을 main SHA와 비교하고 외부 /api/health를 확인합니다. 수동 배포는 장애 시에만 사용합니다.
+- PR 완료 후 Verify post-merge trigger가 최신 main 커밋의 배포 실행 여부를 확인합니다. 자동 병합 후 push 실행이 누락되었을 때만 workflow_dispatch로 보완합니다. PR 코드를 내려받거나 실행하지 않습니다.
