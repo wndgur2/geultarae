@@ -125,17 +125,155 @@ function clearHistory(b) {
     ),
   );
 }
+const introductions = {
+  s0: "숲에 녹음기를 들고 갑니다. 돌아와서야 들리는 소리와 가족의 기억을 씁니다.",
+  s1: "사라지는 장소에서 마지막까지 남아 있는 사람들에 관한 소설을 씁니다.",
+  s2: "동네에서 만난 질문들을 종이에 그립니다. 사람들이 함께 일할 때 생기는 모양에 관심이 많습니다.",
+  s3: "이웃에게 빌린 물건과 돌려주러 가는 길에 나눈 이야기를 기록합니다.",
+  s4: "아주 먼 미래에도 누군가의 안부가 궁금할 사람들을 상상합니다. 우주와 가족에 관한 소설을 씁니다.",
+  s5: "시작은 거창하고 끝은 흐지부지했던 일들을 모읍니다. 그중 두 번째 시도에 성공한 이야기를 나눕니다.",
+  s6: "여행지에서 일찍 일어납니다. 도시가 잠에서 깨기 전 먼저 하루를 시작하는 사람들을 따라 걷습니다.",
+  s7: "막차 안에서 들은 말 한마디로 이야기를 시작합니다. 헤어진 뒤 한참 지나서야 도착하는 문장을 좋아합니다.",
+  s8: "길을 잘못 든 날의 여행기를 씁니다. 지도 가장자리에 걸친 마을을 찾아 천천히 걷습니다.",
+};
+function editProfile(id, bio) {
+  const f = submitForm("소개 저장", async ({ bio }) => {
+    await api("profile", { id, bio });
+    panel.close();
+    renderProfile();
+    note("작가 소개를 저장했어요.");
+  });
+  f.prepend(input("bio", "공개 작가 소개 · 300자 이내", "textarea"));
+  Object.assign(f.elements.bio, {
+    required: false,
+    maxLength: 300,
+    value: bio,
+  });
+  dialog("작가 소개 수정", f);
+}
+const siteTitle = document.title;
+let profileRequest = 0,
+  catalogReady = false;
+async function renderProfile() {
+  const req = ++profileRequest;
+  const page = $("#authorPage");
+  page.hidden = view() !== "author";
+  document.title = siteTitle;
+  page.replaceChildren();
+  if (page.hidden) return;
+  const id = location.hash.slice(8);
+  const works = [...books, ...originals].filter((b) => b.authorId === id);
+  if (!works.length) {
+    page.append(
+      el(
+        "h1",
+        catalogReady
+          ? "공개된 작품이 없는 작가입니다."
+          : "프로필을 불러오는 중입니다.",
+      ),
+    );
+    return;
+  }
+  const { author, tile } = works[0];
+  document.title = author + " 작가 · 여백";
+  const avatar = el("span", Array.from(author)[0], "monogram");
+  avatar.ariaHidden = "true";
+  avatar.style.setProperty("--hue", parseInt(id.slice(-1), 16) * 43 + 150);
+  const intro = el("div", "", "authorIntro");
+  const bio = el("p", "", "bio");
+  const identity = el("div", "", "identity");
+  identity.append(
+    el("h1", author),
+    el(
+      "p",
+      [...new Set(works.map((b) => b.genre))].join(" · ") +
+        "  /  출간작 " +
+        works.length +
+        "권" +
+        (tile !== undefined ? "  /  여백 가상 작가" : ""),
+      "authorMeta",
+    ),
+  );
+  intro.append(identity, bio);
+  const actions = el("div", "", "authorActions");
+  actions.append(
+    button(
+      "프로필 공유",
+      async () => {
+        const url = location.href;
+        try {
+          await navigator.clipboard.writeText(url);
+          note("프로필 링크를 복사했어요.");
+        } catch {
+          dialog("프로필 링크", el("code", url));
+        }
+      },
+      "secondary",
+    ),
+  );
+  page.append(avatar, intro, actions);
+  if (tile !== undefined) {
+    bio.textContent = introductions[id];
+    return;
+  }
+  try {
+    const profile = await api("authors/" + id);
+    if (req !== profileRequest) return;
+    bio.textContent = profile.bio;
+    if (profile.owner)
+      actions.prepend(
+        button("소개 수정", () => editProfile(id, profile.bio), "primary"),
+      );
+  } catch {
+    if (req === profileRequest)
+      actions.append(button("소개 다시 불러오기", renderProfile, "ghost"));
+  }
+}
+let previousMode, beforeProfile;
 function render() {
-  const mode = view(),
-    q = search.value.trim().toLowerCase(),
+  const mode = view();
+  if (mode !== previousMode) {
+    if (mode === "author") {
+      beforeProfile = {
+        genre,
+        query: search.value,
+        sort: $("#catalog select").selectedIndex,
+        limit,
+      };
+      genre = "전체";
+      search.value = "";
+      limit = 36;
+      $("#catalog select").selectedIndex = 0;
+    } else if (beforeProfile) {
+      genre = beforeProfile.genre;
+      search.value = beforeProfile.query;
+      limit = beforeProfile.limit;
+      $("#catalog select").selectedIndex = beforeProfile.sort;
+      beforeProfile = null;
+    }
+    previousMode = mode;
+  }
+  const q = search.value.trim().toLowerCase(),
     sort = $("#catalog select").selectedIndex;
   document.querySelectorAll("aside a").forEach((a) => {
     if (a.hash === "#" + mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const heading = $("#catalog h1");
+  const heading = $("#feedTitle");
+  const authorPage = mode === "author";
+  $("#catalog").classList.toggle("authorView", authorPage);
+  search.placeholder = authorPage
+    ? "이 작가의 책 검색"
+    : "제목, 작가, 첫 문장 검색";
+  search.setAttribute("aria-label", search.placeholder);
   heading.hidden = mode === "home" && !q;
-  heading.textContent = q ? headings[mode] + " 검색 결과" : headings[mode];
+  heading.textContent = authorPage
+    ? q
+      ? "작품 검색 결과"
+      : "출간작"
+    : q
+      ? headings[mode] + " 검색 결과"
+      : headings[mode];
   $("#catalog select").options[0].textContent =
     mode === "history" ? "최근 읽은 순" : mode === "new" ? "최신순" : "기본순";
   $("#catalog select").options[1].hidden = mode === "new";
@@ -155,6 +293,7 @@ function render() {
   const all = [...books, ...originals.slice().sort((a, b) => a.tile - b.tile)];
   const matches = all.filter(
     (b) =>
+      (!authorPage || b.authorId === location.hash.slice(8)) &&
       (mode !== "library" || saved.has(b.id)) &&
       (mode !== "history" || ls[b.id]) &&
       (genre === "전체" || genre === b.genre) &&
@@ -190,6 +329,12 @@ function render() {
       .slice(0, limit)
       .map((b) => feedItem(b, { el, mark, openBook, ls, clearHistory })),
   );
+  if (authorPage && !matches.length && !q) {
+    heading.hidden = true;
+    if (catalogReady)
+      grid.append(button("홈으로", () => (location.hash = "home")));
+    return;
+  }
   if (!matches.length) {
     const filtered = q || genre !== "전체";
     const empty = el("div", "", "empty");
@@ -230,9 +375,10 @@ search.oninput = () => {
   render();
 };
 $("#catalog select").onchange = render;
-document.querySelectorAll("nav a, aside a").forEach(
+document.querySelectorAll("nav a, aside a,.imprint").forEach(
   (a) =>
     (a.onclick = () => {
+      beforeProfile = null;
       genre = "전체";
       search.value = "";
       $("#catalog select").selectedIndex = 0;
@@ -560,6 +706,7 @@ form.onsubmit = async (e) => {
     status.textContent = "";
     genre = "전체";
     search.value = "";
+    beforeProfile = null;
     location.hash = "new";
     $("#catalog select").selectedIndex = 0;
     render();
@@ -852,6 +999,12 @@ async function account() {
         "ghost",
       ),
     );
+    if (b.visible) {
+      const link = el("a", b.author + " 프로필", "profileLink");
+      link.href = "#author/" + b.authorId;
+      link.onclick = () => panel.close();
+      card.append(link);
+    }
     card.append(
       el("strong", b.title),
       el("small", b.visible ? " · 공개 중" : " · 공개 중지"),
@@ -953,7 +1106,7 @@ function policy(back) {
     el("strong", "무료로 읽고 출판하기"),
     el(
       "p",
-      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 작가명과 책은 누구나 볼 수 있어요. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
+      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
     ),
     el("strong", "저장하는 정보"),
     el(
@@ -972,16 +1125,24 @@ $("#theme").value = localStorage.getItem("ds-theme") || "";
 $("#theme").onchange = (e) => ds.setTheme(e.target.value);
 async function refresh() {
   books = await api("books");
+  const initial = !catalogReady;
+  catalogReady = true;
   render();
+  if (!initial || history.state?.reading) renderProfile();
 }
 async function route() {
   if (location.hash.startsWith("#read/")) {
     const id = location.hash.slice(6),
       b = [...books, ...originals].find((b) => b.id === id);
     history.replaceState(null, "", "#home");
+    render();
+    renderProfile();
     if (b) await openBook(b);
     else note("공개된 책을 찾을 수 없어요.");
-  } else render();
+  } else {
+    render();
+    renderProfile();
+  }
 }
 window.onhashchange = () => {
   window.scrollTo(0, 0);

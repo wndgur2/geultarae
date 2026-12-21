@@ -69,6 +69,7 @@ export const originals = [
   chars,
   excerpt,
   id: "s" + i,
+  authorId: "s" + i,
   tile: [0, 1, 3, 5, 2, 6, 4, 7, 8][i],
   count: 10,
 }));

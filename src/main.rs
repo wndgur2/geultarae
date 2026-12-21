@@ -124,19 +124,32 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
             "books" => list(
                 &c,
                 "SELECT json_set(json_remove(meta,'$.toc','$.description'),
+                    '$.authorId',a.id,
                     '$.excerpt',coalesce(json_extract(meta,'$.excerpt'),
                       (SELECT substr(body,1,170) FROM parts WHERE book=books.id AND n=0)),
                     '$.chars',coalesce(json_extract(meta,'$.chars'),
                       (SELECT sum(length(body)) FROM parts WHERE book=books.id)))
-                FROM books WHERE visible ORDER BY created DESC,rowid DESC",
+                FROM books JOIN authors a ON a.user=books.user AND a.pen=json_extract(meta,'$.author')
+                WHERE visible ORDER BY created DESC,books.rowid DESC",
                 [],
             ),
             "mine" if !user.is_empty() => list(
                 &c,
-                "SELECT json_set(meta,'$.visible',visible)
-                FROM books WHERE user=? ORDER BY created DESC",
+                "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id)
+                FROM books JOIN authors a ON a.user=books.user AND a.pen=json_extract(meta,'$.author')
+                WHERE books.user=? ORDER BY created DESC",
                 [&user],
             ),
+            _ if key.starts_with("authors/") => {
+                let id = &key["authors/".len()..];
+                c.query_row(
+                    "SELECT a.bio, a.user=? FROM authors a WHERE a.id=? AND EXISTS (
+                     SELECT 1 FROM books b WHERE b.user=a.user AND b.visible
+                     AND json_extract(b.meta,'$.author')=a.pen)",
+                    params![user, id],
+                    |r| Ok(json!({"bio":r.get::<_,String>(0)?, "owner":r.get::<_,bool>(1)?})),
+                ).optional()?.ok_or_else(|| Failure(404, "공개된 작가 프로필이 없어요.".into()))
+            }
             "admin" if admin => {
                 let reports = list(
                     &c,
@@ -375,5 +388,35 @@ fn four_consecutive_weeks_only() {
     assert_eq!(
         stats(&c).unwrap(),
         json!({"retained":1,"users":3,"books":0,"active":2})
+    );
+}
+
+#[test]
+fn upgrade_links_existing_books_and_keeps_profile_on_restart() {
+    let c = Db::open_in_memory().unwrap();
+    c.execute_batch("PRAGMA foreign_keys=ON;
+        CREATE TABLE users(name TEXT PRIMARY KEY, password TEXT, recovery TEXT, admin INTEGER);
+        CREATE TABLE books(id TEXT PRIMARY KEY,user TEXT REFERENCES users(name) ON DELETE CASCADE,created INTEGER,meta TEXT,cover BLOB,visible INTEGER DEFAULT 1);
+        INSERT INTO users VALUES ('writer','x','x',0);
+        INSERT INTO books(id,user,meta) VALUES ('a','writer','{\"author\":\"봄\"}'),('b','writer','{\"author\":\"봄\"}');
+        PRAGMA user_version=1;").unwrap();
+    let schema = include_str!("schema.sql");
+    c.execute_batch(schema).unwrap();
+    let id: String = c
+        .query_row("SELECT id FROM authors WHERE pen='봄'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(c.execute("UPDATE authors SET bio='소개'", []).unwrap(), 1);
+    c.execute_batch(schema).unwrap();
+    assert_eq!(
+        c.query_row("SELECT bio FROM authors WHERE id=?", [id], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        "소개"
+    );
+    c.execute("DELETE FROM users", []).unwrap();
+    assert_eq!(
+        c.query_row("SELECT count(*) FROM authors", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
     );
 }

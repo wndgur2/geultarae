@@ -124,6 +124,12 @@ fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
         params![user, id, now() * 1000],
     )?;
     record(&t, user)?;
+    let author_id: String = t.query_row(
+        "SELECT id FROM authors WHERE user=? AND pen=?",
+        params![user, meta["author"].as_str()],
+        |r| r.get(0),
+    )?;
+    meta["authorId"] = json!(author_id);
     t.commit()?;
     Ok(meta)
 }
@@ -135,6 +141,22 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let missing = || Failure(404, "대상 도서를 찾을 수 없어요.".into());
     match key {
+        "profile" => {
+            let bio = v["bio"]
+                .as_str()
+                .ok_or("작가 소개를 확인해 주세요.")?
+                .trim();
+            if bio.chars().count() > 300 || bio.contains('\0') {
+                return Err("작가 소개는 300자까지 쓸 수 있어요.".into());
+            }
+            if t.execute(
+                "UPDATE authors SET bio=? WHERE id=? AND user=?",
+                params![bio, id, user],
+            )? != 1
+            {
+                return Err(Failure(404, "수정할 수 없는 프로필이에요.".into()));
+            }
+        }
         "edit" | "remove" => {
             let raw: String = t
                 .query_row(
