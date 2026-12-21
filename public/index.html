@@ -151,8 +151,16 @@
       ><button id="keep" aria-label="서재에 저장"></button>
     </div>
     <div class="readerLine">
-      <select id="toc" aria-label="목차"></select
-      ><button id="share" aria-label="책 링크 복사">
+      <select id="toc" aria-label="목차"></select>
+      <div id="viewMode" role="group" aria-label="페이지 보기">
+        <button data-columns="1" aria-pressed="false">
+          <i aria-hidden="true"></i>한 쪽
+        </button>
+        <button data-columns="2" aria-pressed="true">
+          <i aria-hidden="true"></i>두 쪽
+        </button>
+      </div>
+      <button id="share" aria-label="책 링크 복사">
         <svg
           aria-hidden="true"
           xmlns="http://www.w3.org/2000/svg"
@@ -177,7 +185,14 @@
       aria-label="독서 진행률"
       max="1"
     ></progress>
-    <article tabindex="0"></article>
+    <div class="paper">
+      <article
+        tabindex="0"
+        aria-label="본문"
+        aria-describedby="readingHint"
+      ></article>
+    </div>
+    <span id="readingHint">가운데를 누르면 메뉴가 열려요</span>
     <div class="bar">
       <button id="prev">← 이전</button><small></small
       ><button id="next">다음 →</button>

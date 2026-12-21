@@ -146,7 +146,10 @@ summary {
   max-height: none;
   border-radius: 0;
   background: var(--ds-bg);
-  padding: 0 max(5vw, (100vw - 760px)/2);
+  --gap: clamp(24px, 7vw, 96px);
+  --measure: 1280px;
+  padding: 0 max(4vw, (100vw - var(--measure)) / 2);
+  overflow: hidden;
 }
 .bar {
   gap: 16px;
@@ -170,10 +173,9 @@ summary {
 }
 article {
   outline: 0;
-  flex: 1;
-  min-height: 0;
-  column-width: 100vw;
-  column-gap: 40px;
+  height: 100%;
+  column-count: 1;
+  column-gap: var(--gap);
   column-fill: auto;
   overflow: hidden;
   line-height: 2;
@@ -417,4 +419,121 @@ article {
 .uploadCover small {
   font-size: 12px;
   color: inherit;
+}
+
+#reader[open][data-columns="1"] {
+  --measure: 680px;
+}
+.paper {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+#reader[data-columns="2"] article {
+  column-count: 2;
+}
+/* Leave room for a blank facing page after an odd final column. */
+#reader[data-columns="2"] article::after {
+  content: "";
+  display: block;
+  break-before: column;
+  height: 1px;
+}
+#reader[data-columns="2"] .paper::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: linear-gradient(
+    transparent,
+    var(--ds-border) 7% 93%,
+    transparent
+  );
+  pointer-events: none;
+}
+#viewMode {
+  display: flex;
+  background: var(--ds-surface-2);
+  padding: 3px;
+  border-radius: 10px;
+}
+#viewMode button {
+  width: auto;
+  padding: 0 12px;
+  height: 36px;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#viewMode [aria-pressed="true"] {
+  color: var(--ds-accent-ink);
+  background: var(--ds-bg);
+  font-weight: 700;
+  box-shadow: 0 1px 4px #0001;
+}
+#viewMode i {
+  width: 11px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+#viewMode [data-columns="2"] i {
+  width: 19px;
+}
+#viewMode [data-columns="2"] i::before {
+  content: "";
+  height: 100%;
+  border-left: 1px solid;
+}
+#readingHint {
+  text-align: center;
+  color: var(--ds-ink-2);
+  font-size: 12px;
+  margin: 8px 0 -6px;
+}
+#reader > :not(.paper) {
+  transition: opacity 160ms ease;
+}
+#reader.quiet > :not(.paper) {
+  opacity: 0;
+  pointer-events: none;
+}
+#reader.quiet .paper {
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  #viewMode i {
+    display: none;
+  }
+  #viewMode button {
+    padding: 0 8px;
+  }
+  .readerLine {
+    gap: 3px;
+  }
+  .readerLine > button {
+    flex-shrink: 0;
+  }
+  #reader[data-columns="2"] article {
+    line-height: 1.8;
+  }
+  #reader[data-columns="2"] h2 {
+    font-size: 1.1em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #reader > :not(.paper) {
+    transition: none;
+  }
+}
+@media (max-height: 500px) {
+  #reader .bar {
+    min-height: 44px;
+  }
+  #reader progress {
+    margin: 2px 0 10px;
+  }
+  #readingHint {
+    display: none;
+  }
 }
