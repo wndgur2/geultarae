@@ -40,4 +40,4 @@ npm test
 npm run test:tls
 ```
 
-실제 운영 설치와 복구 방법은 [운영 안내](deploy/README.md), 검증 조건은 [검증 기록](docs/verification.md)에 있습니다. 출시 전 운영 주체와 문의처를 확정하고 개인정보 안내, 이용 조건과 콘텐츠 권리, 백업 보관 및 삭제 정책을 확인하세요.
+현재 서버의 설치와 복구 방법은 [ARM64 Docker Compose 운영 안내](deploy/compose.md), 별도 서버용 대안은 [systemd 운영 안내](deploy/README.md), 검증 조건은 [검증 기록](docs/verification.md)에 있습니다. 출시 전 운영 주체와 문의처를 확정하고 개인정보 안내, 이용 조건과 콘텐츠 권리, 백업 보관 및 삭제 정책을 확인하세요.

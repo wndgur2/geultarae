@@ -1,0 +1,27 @@
+name: yeobaek
+services:
+  app:
+    image: ${YB_IMAGE:-yeobaek:local}
+    platform: linux/arm64
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${YB_PORT:-8085}:4173"
+    environment:
+      YB_CONTACT: ${YB_CONTACT:-}
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1536m
+    pids_limit: 192
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"

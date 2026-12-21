@@ -3,3 +3,8 @@ data/
 work/
 outputs/
 node_modules/
+
+.env
+.env.*
+*.sqlite3*
+*.db

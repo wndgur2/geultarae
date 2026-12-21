@@ -1,0 +1,18 @@
+yeobaek.sam-lee.cloud {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	request_body {
+		max_size 26MB
+	}
+	reverse_proxy 127.0.0.1:8085 {
+		header_up X-Real-IP {remote_host}
+		transport http {
+			response_header_timeout 45s
+		}
+	}
+}
