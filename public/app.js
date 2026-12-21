@@ -171,8 +171,8 @@ function render() {
     matches.sort((a, b) => ls["time" + b.id] - ls["time" + a.id]);
   else if (mode === "home" && !q && genre === "전체") {
     // Mix new community posts with the original collection.
-    const fresh = matches.filter((b) => !b.text),
-      curated = matches.filter((b) => b.text);
+    const fresh = matches.filter((b) => b.tile === undefined),
+      curated = matches.filter((b) => b.tile !== undefined);
     if (fresh.length && curated.length) {
       matches.length = 0;
       for (let i = 0; i < curated.length; i++) {
@@ -245,22 +245,53 @@ document.querySelectorAll("nav a, aside a").forEach(
 document
   .querySelectorAll("[data-close]")
   .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
-async function openBook(b) {
+// One browser history entry per reading session, regardless of page turns.
+// Keep the feed URL so Back also preserves its search, filters and scroll.
+window.addEventListener("popstate", ({ state }) => {
+  ++opening;
+  if (reader.open) reader.close();
+  if (state?.reading) resumeReader(state.reading);
+});
+function resumeReader(id) {
+  const book = [...books, ...originals].find((b) => b.id === id);
+  if (book) openBook(book, true);
+  else history.replaceState(null, "");
+}
+async function openBook(b, restoring = false) {
   const req = ++opening;
   preload = null;
-  if (!b.toc) {
+  if (b.tile !== undefined) {
+    try {
+      const { default: manuscript } = await import(`./books/${b.id}.js`);
+      const sections = manuscript.trim().split(/^# /m).slice(1);
+      const toc = sections.map((section, i) => [section.split("\n", 1)[0], i]);
+      if (sections.length !== b.count) throw Error();
+      b = {
+        ...b,
+        toc,
+        sections: sections.map((s) => s.slice(s.indexOf("\n") + 1)),
+      };
+    } catch {
+      if (req !== opening) return;
+      if (restoring) history.back();
+      return note("본문을 불러오지 못했어요.");
+    }
+  } else if (!b.toc) {
     try {
       const r = await fetch("/data/" + b.id + "/book.json");
       if (!r.ok) throw Error();
       b = await r.json();
     } catch {
+      if (req !== opening) return;
+      if (restoring) history.back();
       return note("공개 중인 책을 찾을 수 없어요.");
     }
   }
   if (req !== opening) return;
-  $("#report").hidden = !!b.text;
+  $("#report").hidden = b.tile !== undefined;
   $("#reader").setAttribute("aria-label", b.title + " 읽기");
 
+  if (!restoring) history.pushState({ reading: b.id }, "");
   current = b;
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
@@ -308,7 +339,7 @@ async function loadPart(n, f = 0) {
     b = current;
   try {
     const txt =
-      b.text ||
+      b.sections?.[n] ||
       (preload?.id === b.id && preload.n === n ? await preload.text : null) ||
       (await fetchPart(b, n));
     if (id !== token) return;
@@ -323,7 +354,7 @@ async function loadPart(n, f = 0) {
     for (const l of txt.split("\n")) if (l) article.append(el("p", l));
     layout(f);
     preload =
-      n + 1 < b.count
+      !b.sections && n + 1 < b.count
         ? { id: b.id, n: n + 1, text: fetchPart(b, n + 1).catch(() => null) }
         : null;
     if (!activityTimer) startReading();
@@ -380,6 +411,8 @@ $("#next").onclick = () => {
   }
 };
 reader.onclose = () => {
+  if (reader.open) return;
+  if (history.state?.reading) history.back();
   token++;
   preload = null;
   flush();
@@ -471,13 +504,13 @@ $("#photo").onchange = async (e) => {
   try {
     const i = await createImageBitmap(file),
       c = document.createElement("canvas");
-    c.width = 960;
-    c.height = 540;
-    const s = Math.max(960 / i.width, 540 / i.height);
+    c.width = 600;
+    c.height = 870;
+    const s = Math.max(600 / i.width, 870 / i.height);
     c.getContext("2d").drawImage(
       i,
-      (960 - i.width * s) / 2,
-      (540 - i.height * s) / 2,
+      (600 - i.width * s) / 2,
+      (870 - i.height * s) / 2,
       i.width * s,
       i.height * s,
     );
@@ -961,7 +994,8 @@ window.addEventListener("focus", () => {
 render();
 try {
   await Promise.all([identify(), refresh()]);
-  await route();
+  if (history.state?.reading) resumeReader(history.state.reading);
+  else await route();
 } catch {
   note("여백에 연결하지 못했어요. 새로고침해 주세요.");
 }

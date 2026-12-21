@@ -174,7 +174,7 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
                 "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8"
             );
             let count = if sample {
-                1
+                10 // Each original has ten chapters.
             } else {
                 t.query_row(
                     "SELECT json_extract(meta,'$.count') FROM books WHERE id=? AND visible",

@@ -39,6 +39,19 @@ const { chromium } = require("playwright-core"),
     await p.waitForFunction(
       () => document.querySelectorAll(".entry").length === 1,
     );
+    await click(".card");
+    await p.waitForSelector("article p");
+    assert.equal(await p.locator("#toc option").count(), 10);
+    await p.selectOption("#toc", "9");
+    await click("#next");
+    await p.goBack();
+    await p.waitForSelector("#reader", { state: "hidden" });
+    assert.ok(p.url().endsWith("#library"));
+    await p.goForward();
+    await p.waitForSelector("#reader[open] article p");
+    assert.equal(await p.inputValue("#toc"), "9");
+    await click("#reader [data-close]");
+    await p.waitForFunction(() => !history.state?.reading);
     await click(".entry .bookmark");
     await click('a[href="#home"]');
     await p.waitForFunction(
@@ -46,7 +59,7 @@ const { chromium } = require("playwright-core"),
     );
     await click(".card");
     await p.waitForSelector("article p");
-    for (let i = 0; i < 8 && (await p.locator("#reader").isVisible()); i++)
+    for (let i = 0; i < 40 && (await p.locator("#reader").isVisible()); i++)
       await click("#next");
     await btn("다음 글 읽기");
     await p.waitForSelector("#reader strong:has-text('여름의 끝')");
@@ -114,6 +127,9 @@ const { chromium } = require("playwright-core"),
     )[0];
     await guest.goto(host + "/#read/" + book.id);
     await guest.waitForSelector("article p", { timeout: 3000 });
+    await guest.goBack();
+    await guest.waitForSelector("#reader", { state: "hidden" });
+    assert.ok(guest.url().endsWith("#home"));
     await guest.close();
     await p.selectOption("#toc", { index: 1 });
     await p.waitForSelector("text=마지막 문장입니다.");

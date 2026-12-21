@@ -334,8 +334,8 @@ footer select {
   margin-top: 10px;
 }
 #editor .uploadCover {
-  width: min(40%, 200px);
-  aspect-ratio: 16/9;
+  width: min(36%, 126px);
+  aspect-ratio: 20/29;
   align-self: center;
   gap: 2px;
 }
