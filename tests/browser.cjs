@@ -9,17 +9,14 @@ const { chromium } = require("playwright-core"),
   let p = await b.newPage({ viewport: { width: 1360, height: 940 } });
   p.setDefaultTimeout(process.env.CI ? 15000 : 4200);
   p.on("pageerror", (e) => errors.push(e.message));
+  p.on("requestfailed", (r) =>
+    console.warn(new URL(r.url()).pathname, r.failure()?.errorText),
+  );
   const click = (s) => p.click(s),
     btn = (t) => p.getByRole("button", { name: t, exact: true }).click(),
     fill = (s, t) => p.fill(s, t);
   try {
-    await p.goto(host, {
-      waitUntil: "commit",
-      timeout: process.env.CI ? 60000 : 15000,
-    });
-    await p.waitForSelector(".card", {
-      timeout: process.env.CI ? 60000 : 15000,
-    });
+    await require("./open-feed.cjs")(p, host);
     await p.waitForTimeout(300);
     for (const width of [1360, 768, 320, 390]) {
       await p.setViewportSize({ width, height: width < 500 ? 844 : 960 });
@@ -72,8 +69,18 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector("article p");
     assert.equal(await p.locator("#toc option").count(), 10);
     await p.selectOption("#toc", "9");
-    await click("#next");
-    await p.evaluate(() => history.back());
+    // A short final chapter can fit on one page. Next would finish the book.
+    if ((await p.innerText("#next")).includes("다음")) await click("#next");
+    // The dialog loses [open] before its asynchronous close handler runs.
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          document
+            .querySelector("#reader")
+            .addEventListener("close", () => resolve(), { once: true });
+          history.back();
+        }),
+    );
     await p.waitForSelector("#reader", { state: "hidden" });
     assert.ok(p.url().endsWith("#library"));
     await p.evaluate(() => history.forward());

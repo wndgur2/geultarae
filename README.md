@@ -29,6 +29,12 @@ http://127.0.0.1:4173 에 접속합니다. 이전 버전이 같은 포트를 사
 
 이끼 0.1.0의 로컬 저장소 커밋 1c53fa97ef6fe0e24d5263c5f921b04847c1c1d8에서 dist/ds.min.css와 dist/ds.js를 public/ikki에 그대로 복사했습니다. 색상, 서체, 간격, 버튼, 입력, 다이얼로그, 토스트와 테마 기능을 사용합니다. 피드는 public/feed.js 및 public/feed.css, 출판과 리더는 public/app.js 및 public/style.css에 있습니다.
 
+## 자동 병합과 운영 배포
+
+같은 저장소에서 main을 대상으로 연 PR은 검토 준비가 되면 GitHub 자동 병합을 예약합니다. CI와 ARM64 검사가 모두 통과하고 최신 main과 충돌이 없어야 병합됩니다. 변경을 보류할 때는 Draft로 전환하세요.
+
+병합 후 [Yeobaek 워크플로](https://github.com/wndgur2/yeobaek/actions/workflows/pipeline.yml)가 main을 다시 검증하고 운영 서버에 배포합니다. 봇 병합으로 push 이벤트가 생략된 경우 Verify post-merge trigger가 해당 커밋의 실행 여부를 확인하고 빠진 실행만 요청합니다. 배포 실패 시 [복구 절차](deploy/compose.md)를 참고하세요.
+
 ## 테스트와 운영
 
 Node.js 22와 Chrome, Caddy, OpenSSL, sqlite3, pdftotext를 준비합니다. 테스트는 work 아래 별도 저장소와 로컬 포트 4273, 4274, 4443을 사용합니다.

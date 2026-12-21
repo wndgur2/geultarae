@@ -11,8 +11,7 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.pull_requests[0].base.ref == 'main'
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     permissions:
@@ -23,11 +22,17 @@ jobs:
       - name: Ensure the merged main SHA has a run
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           TESTED: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
+          [[ $TESTED =~ ^[a-f0-9]{40}$ ]]
+          # The webhook's pull_requests array can be empty after auto-merge.
+          PR=$(gh api "$api/commits/$TESTED/pulls" | jq -r --arg sha "$TESTED" --arg repo "$GITHUB_REPOSITORY" '
+            [.[] | select(.head.sha == $sha and .base.ref == "main"
+              and .head.repo.full_name == $repo and (.state == "open" or .merged_at != null))]
+            | max_by(.number) | .number // empty')
+          [[ $PR =~ ^[0-9]+$ ]] || exit 0
           for _ in {1..12}; do
             info=$(gh api "$api/pulls/$PR")
             [[ $(jq -r .head.sha <<<"$info") == "$TESTED" ]] || exit 0
@@ -41,7 +46,7 @@ jobs:
               fi
               exit 0
             fi
-            [[ $(jq -r .auto_merge <<<"$info") != null ]] || exit 0
+            [[ $(jq -r .state <<<"$info") == open ]] || exit 0
             sleep 5
           done
           echo 'Merge still pending. Check required status checks.' >&2
