@@ -69,7 +69,7 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
   }
 
   read.append(thumb, description);
-  read.onclick = () => openBook(b);
+  read.onclick = () => openBook(b, false, thumb);
   const save = el("button", "", "bookmark");
   mark(save, b);
   const excerpt = el("span", intro(b), "excerpt");

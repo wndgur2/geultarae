@@ -537,3 +537,153 @@ article {
     display: none;
   }
 }
+
+/* Book motion stays inside the modal. The real page remains interactive. */
+.departed {
+  visibility: hidden;
+}
+#reader.in-flight article,
+#reader.in-flight .paper::after {
+  opacity: 0;
+}
+#reader.unfolding,
+#reader.unfolding::backdrop {
+  background: transparent;
+}
+#reader.unfolding::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ds-bg);
+  animation: paper-wash 520ms both;
+}
+#reader.unfolding > :not(.paper) {
+  position: relative;
+  animation: tools-in 780ms both;
+}
+@keyframes paper-wash {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tools-in {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.book-motion,
+.imprint-page,
+.print-area,
+.bend,
+.leaf-face,
+.cast,
+.book-block,
+.leaf-light {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+.book-motion {
+  z-index: 1;
+  user-select: none;
+}
+.imprint-page,
+.print-area,
+.leaf-face,
+.print-area > * {
+  overflow: hidden;
+}
+.imprint-page,
+.leaf-face,
+.book-block {
+  background: var(--ds-bg);
+}
+.print-area {
+  top: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--book-font);
+}
+.print-area > * {
+  position: absolute;
+  margin: 0;
+}
+.print-area h2 {
+  line-height: 1.4;
+}
+.bend {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+}
+.leaf-face,
+.leaf-light,
+.cast {
+  width: 100%;
+}
+.leaf-face {
+  backface-visibility: hidden;
+}
+.verso {
+  transform: rotateY(180deg);
+}
+.cast {
+  background: linear-gradient(90deg, #211507bf, #39291670 22%, transparent 94%);
+}
+.leaf-light {
+  background: linear-gradient(115deg, #89725140, #503919c9);
+  transform: translateZ(0.1px);
+}
+.board .leaf-face,
+.book-block {
+  border-radius: 2px 6px 6px 2px;
+}
+.board .visual {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+.board .verso {
+  border-radius: 6px 2px 2px 6px;
+}
+#reader.awaiting-page,
+#reader.awaiting-page::backdrop {
+  background: transparent;
+}
+#reader.awaiting-page > * {
+  opacity: 0;
+  pointer-events: none;
+}
+.edge-shadow {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #23150555 48%, transparent);
+}
+.page-stack {
+  position: absolute;
+  height: 100%;
+  border-radius: 2px 5px 6px 2px;
+  box-shadow:
+    1px 1px 0 #8b8170,
+    2px 2px 0 #f3efe6,
+    3px 3px 0 #baaf9d,
+    4px 4px 0 #f3efe6,
+    5px 5px 0 #837761,
+    0 20px 42px #16120c38;
+}
+.show-through {
+  transform: rotateY(180deg) scaleX(-1);
+}
+.show-through .imprint-page {
+  opacity: 0.075;
+}
