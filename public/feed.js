@@ -2,16 +2,18 @@ export const pages = {
   home: "홈",
   new: "최신 글",
   history: "읽은 기록",
+  following: "구독",
   library: "저장함",
 };
 export function view() {
   const key = location.hash.slice(1);
+  if (key.startsWith("author/")) return "author";
   return Object.hasOwn(pages, key) ? key : "home";
 }
 export const sizeOf = (b) => b.chars || b.text?.length || 0;
 export const intro = (b) =>
   (b.text || b.excerpt || b.description || "").replace(/\s+/g, " ").trim();
-export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
+export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
   const group = el("div", "", "entry"),
     read = el("button", "", "card");
   const thumb = el("span", "", "visual");
@@ -47,16 +49,16 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
   duration.title = "예상 읽기 시간 · 분당 500자 기준";
 
   const description = el("span", "", "story");
-  description.append(el("strong", b.title), el("span", intro(b), "excerpt"));
+  description.append(el("strong", b.title));
   const author = el("span", "", "byline");
-  author.append(
-    el("span", b.author, "name"),
-    el("span", b.genre, "category"),
-    duration,
-  );
+  const link = el("a", b.author, "name");
+  link.href = "#author/" + b.authorId;
+  link.setAttribute("aria-label", b.author + " 작가 프로필");
+  author.append(link, el("span", b.genre, "category"), duration);
   if (ls[b.id]) {
-    const [part, offset] = JSON.parse(ls[b.id]);
+    const [part, offset, state] = JSON.parse(ls[b.id]);
     const fraction = (part + offset) / b.count;
+    if (state === 2 && fraction === 0) duration.textContent = "완독";
     if (fraction > 0) {
       const indicator = el("span", "", "position");
       indicator.style.width = fraction * 100 + "%";
@@ -65,12 +67,16 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
       duration.classList.add("continue");
     }
   }
-  description.append(author);
+
   read.append(thumb, description);
   read.onclick = () => openBook(b);
   const save = el("button", "", "bookmark");
   mark(save, b);
-  group.append(read, save);
+  const excerpt = el("span", intro(b), "excerpt");
+  excerpt.onclick = read.onclick;
+  group.append(read, author);
+  if (reason) group.append(el("span", reason, "reason"));
+  group.append(excerpt, save);
   if (view() === "history") {
     const clear = el("button", "기록 삭제", "remove");
     clear.onclick = () => clearHistory(b);

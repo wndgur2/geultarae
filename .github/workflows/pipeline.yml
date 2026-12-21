@@ -119,6 +119,10 @@ jobs:
             echo 'Superseded by a newer main commit'
             exit 0
           fi
+          if [[ -z $SSH_KEY || -z $KNOWN_HOSTS || -z $HOST || -z $USERNAME ]]; then
+            echo "::error::Missing production deployment secrets. No connection attempted."
+            exit 1
+          fi
           umask 077
           key="$RUNNER_TEMP/deploy"
           trap 'rm -f "$key" "$key.hosts"' EXIT
