@@ -48,3 +48,10 @@ docker compose exec -T app ./yeobaek --admin ACCOUNT_NAME
 ```
 
 복원은 백업과 배포를 멈추고 앱을 정지한 상태에서 진행합니다. 기존 data 폴더를 보존하고 새 data에 검증된 스냅샷을 yeobaek.sqlite3로 복사합니다. 소유권 10001:10001과 접근 권한을 확인합니다. 이전 WAL과 SHM을 섞지 않습니다. 이전 세션을 무효화하고 백업 후의 삭제 요청을 반영한 다음 앱을 시작하고 데이터와 외부 응답을 검증합니다.
+
+## GitHub Actions
+
+- `main` 대상 PR은 `CI`와 `ARM64` 두 필수 검사를 거칩니다. 같은 저장소에서 검토 준비가 된 PR은 GitHub 자동 병합이 켜집니다. 보류하려면 Draft로 전환합니다. 충돌이나 뒤처진 브랜치는 최신 main을 반영하고 검사를 다시 통과해야 합니다.
+- main에 반영된 커밋을 다시 검증하고 GHCR 이미지의 digest로 배포합니다. production 환경은 main만 허용합니다. DEPLOY_HOST, DEPLOY_USER, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY는 환경 시크릿입니다. GHCR 인증은 해당 실행의 임시 토큰을 사용합니다.
+- 서버의 /opt/yeobaek/deploy.sh는 운영자가 별도 설치하는 신뢰 경계입니다. 전용 SSH 공개키에는 `restrict,command="/opt/yeobaek/deploy.sh"`를 붙입니다. 스크립트 변경은 자동으로 서버에 복사되지 않습니다. 저장소와 커밋 라벨, CPU를 확인한 뒤 SQLite를 백업합니다. 교체 실패 시 이전 이미지로 복구합니다. 데이터베이스를 과거 시점으로 되돌리지는 않습니다.
+- 재시도는 Actions의 Yeobaek에서 main으로 Run workflow를 실행합니다. 운영 서버의 /opt/yeobaek/current-revision을 main SHA와 비교하고 외부 /api/health를 확인합니다. 수동 배포는 장애 시에만 사용합니다.
