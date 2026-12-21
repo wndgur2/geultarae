@@ -13,4 +13,20 @@ CREATE INDEX IF NOT EXISTS available ON books(visible,created DESC);
 CREATE INDEX IF NOT EXISTS owned ON books(user);
 CREATE INDEX IF NOT EXISTS drafts_by_user ON drafts(user);
 CREATE INDEX IF NOT EXISTS recent ON activity(week);
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS authors(
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
+    pen TEXT NOT NULL,
+    bio TEXT NOT NULL DEFAULT '',
+    UNIQUE(user,pen)
+);
+CREATE TRIGGER IF NOT EXISTS author_on_publish AFTER INSERT ON books BEGIN
+    INSERT OR IGNORE INTO authors(user,pen) VALUES(NEW.user,json_extract(NEW.meta,'$.author'));
+END;
+CREATE TRIGGER IF NOT EXISTS author_on_edit AFTER UPDATE OF meta ON books BEGIN
+    INSERT OR IGNORE INTO authors(user,pen) VALUES(NEW.user,json_extract(NEW.meta,'$.author'));
+END;
+-- Also covers books written by a previous release during a rollback.
+INSERT OR IGNORE INTO authors(user,pen)
+SELECT DISTINCT user,json_extract(meta,'$.author') FROM books;
+PRAGMA user_version=2;

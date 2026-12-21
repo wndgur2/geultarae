@@ -37,7 +37,7 @@ nav {
   margin-right: auto;
 }
 .brand svg {
-  width: 95px;
+  width: 81px;
 }
 #search {
   position: absolute;
@@ -451,13 +451,14 @@ main {
   display: flex;
 }
 .imprint {
+  color: var(--ds-accent-ink);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-weight: 700;
 }
 .imprint svg {
-  width: 24px;
+  width: 55px;
 }
 footer button,
 footer select {
@@ -554,7 +555,7 @@ footer select {
     height: 44px;
   }
   .brand svg {
-    width: 82px;
+    width: 68px;
   }
   #publish {
     min-height: 40px;
@@ -614,5 +615,188 @@ footer select {
 @media (max-width: 640px) {
   #catalog select {
     max-width: 78px;
+  }
+}
+.byline .name {
+  display: block;
+  text-decoration: none;
+  color: var(--ds-ink);
+  font-weight: 600;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+.byline .name:hover,
+.profileLink:hover {
+  color: var(--ds-accent);
+  text-decoration: underline;
+}
+.excerpt {
+  cursor: pointer;
+}
+.profileLink {
+  display: block;
+  width: fit-content;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--ds-accent-ink);
+}
+#catalog.authorView {
+  max-width: 1030px;
+  padding-top: 18px;
+}
+.authorView .filters {
+  display: none;
+}
+#authorPage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 30px;
+  padding: 34px 0 42px;
+  border-bottom: 1px solid var(--ds-border);
+  margin-bottom: 32px;
+}
+.monogram {
+  width: 116px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fffaf1;
+  font: 700 46px/1 var(--book-font);
+  background:
+    radial-gradient(circle at 72% 24%, #ffe198 0 6%, transparent 6.6%),
+    radial-gradient(
+      ellipse 100% 72% at 84% 120%,
+      #ffffff26 0 99%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse 90% 80% at 0% 125%, #0002 0 99%, transparent 100%),
+    hsl(var(--hue) 38% 32%);
+}
+#catalog #authorPage h1 {
+  font-size: 34px;
+  line-height: 1.25;
+  letter-spacing: -0.055em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.authorMeta {
+  font-size: 14px;
+  color: var(--ds-ink-2);
+  margin: 7px 0 0;
+}
+.bio {
+  white-space: pre-line;
+  margin: 14px 0 0;
+  max-width: 35em;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  line-height: 1.7;
+}
+.bio:empty {
+  display: none;
+}
+.authorActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.authorActions button {
+  border-radius: 24px;
+  font-size: 14px;
+}
+.authorView #grid {
+  grid-template-columns: 1fr;
+  gap: 26px;
+}
+.authorView .entry {
+  --cover: 144px;
+  --gap: 26px;
+  min-height: calc(var(--cover) * 1.45);
+  padding-left: calc(var(--cover) + var(--gap));
+  padding-right: 42px;
+}
+.authorView .visual {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--cover);
+}
+.authorView .story strong {
+  font-size: 22px;
+  padding: 0;
+}
+.authorView .excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  margin-top: 18px;
+  line-height: 1.7;
+  max-width: 38em;
+  font-family: var(--book-font);
+  font-size: 16px;
+}
+.authorView #grid .bookmark {
+  margin: 0;
+  top: 8px;
+  right: 0;
+}
+.authorView .byline .name,
+.authorView .category:before {
+  display: none;
+}
+.authorView .byline {
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  #authorPage {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    margin: 0 0 22px;
+    padding: 8px 0 26px;
+  }
+  .monogram {
+    width: 72px;
+    font-size: 30px;
+  }
+  .authorIntro {
+    display: contents;
+  }
+  #catalog #authorPage h1 {
+    font-size: 26px;
+  }
+  .authorMeta {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .bio,
+  .authorActions {
+    grid-column: 1/-1;
+    margin: 0;
+    font-size: 15px;
+  }
+  .authorView .entry {
+    --cover: 29vw;
+    --gap: 15px;
+    padding-right: 0;
+  }
+  .authorView .story {
+    padding-top: 3px;
+    padding-right: 34px;
+  }
+  .authorView .story strong {
+    font-size: 17px;
+  }
+  .authorView .excerpt {
+    font-size: 14px;
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  .authorView #grid .bookmark {
+    top: -6px;
+    right: -12px;
+  }
+  #catalog.authorView #feedTitle {
+    font-size: 19px;
+    margin-bottom: 14px;
   }
 }

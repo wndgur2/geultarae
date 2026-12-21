@@ -34,6 +34,18 @@ const { chromium } = require("playwright-core"),
       await p.screenshot({ path: "work/view" + width + ".png" });
     }
     assert.equal(await p.locator(".entry").count(), 9);
+    await click(".entry .name");
+    await p.waitForSelector("#authorPage h1:has-text('윤서진')");
+    assert.equal(await p.locator(".entry").count(), 1);
+    await click(".entry .visual");
+    await p.waitForSelector("#reader[open]");
+    await p.goBack();
+    await p.waitForSelector("#reader", { state: "hidden" });
+    assert.ok(p.url().endsWith("#author/s0"));
+    await p.goBack();
+    await p.waitForFunction(
+      () => document.querySelectorAll(".entry").length === 9,
+    );
     await click(".entry .bookmark");
     await click('a[href="#library"]');
     await p.waitForFunction(
@@ -116,6 +128,21 @@ const { chromium } = require("playwright-core"),
     await btn("무료로 출판하기");
     await p.waitForSelector("#editor", { state: "hidden" });
     await fill("#search input", name);
+    await click(".entry .name");
+    await btn("소개 수정");
+    await fill("[name=bio]", "오늘도 한 문장.");
+    await btn("소개 저장");
+    await p.waitForSelector("#authorPage .bio:has-text('오늘도 한 문장.')");
+    const visitor = await b.newPage();
+    await visitor.goto(p.url());
+    await visitor.waitForSelector(
+      "#authorPage .bio:has-text('오늘도 한 문장.')",
+    );
+    assert.equal(await visitor.getByText("소개 수정").count(), 0);
+    await visitor.close();
+    await p.goBack();
+    await p.waitForSelector("#authorPage", { state: "hidden" });
+    assert.equal(await p.inputValue("#search input"), name);
     await click(".card");
     await p.waitForSelector("article p");
     await click("#next");

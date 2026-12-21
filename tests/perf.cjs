@@ -14,7 +14,7 @@ const { chromium } = require("playwright-core"),
     const book = (
       await (await page.request.get(host + "/api/books")).json()
     )[0];
-    await page.waitForSelector(".card:has-text('글쓴이')");
+    await page.waitForSelector(".entry:has-text('글쓴이')");
     const times = await page.evaluate(async () => {
       const paint = () =>
         new Promise((r) =>
