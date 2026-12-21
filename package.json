@@ -1,6 +1,7 @@
 {
   "name": "yeobaek",
   "private": true,
+  "type": "module",
   "scripts": {
     "test": "bash tests/run.sh",
     "test:tls": "bash tests/tls.sh"

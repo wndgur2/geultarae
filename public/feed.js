@@ -20,7 +20,7 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
     0,
   );
   if (b.tile !== undefined) {
-    thumb.classList.add("scene");
+    thumb.classList.add("scene", b.id);
     thumb.style.backgroundPosition =
       (b.tile % 3) * 50 + "% " + Math.floor(b.tile / 3) * 50 + "%";
   } else if (b.image) {
@@ -32,25 +32,27 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
   } else {
     thumb.classList.add("typographic");
     thumb.style.setProperty("--hue", hue);
-    const text = intro(b).split(/(?<=[.!?。])\s/)[0] || b.title;
-    thumb.append(
-      el("span", text.length > 54 ? text.slice(0, 53) + "…" : text, "line"),
+  }
+  if (!b.image) {
+    const label = el("span", "", "coverType");
+    label.ariaHidden = "true";
+    label.append(
+      el("span", b.title, "coverTitle"),
+      el("span", b.author, "coverAuthor"),
     );
+    thumb.append(label);
   }
   const mins = Math.max(1, Math.ceil(sizeOf(b) / 500));
   const duration = el("span", mins + "분", "duration");
   duration.title = "예상 읽기 시간 · 분당 500자 기준";
-  thumb.append(duration);
+
   const description = el("span", "", "story");
   description.append(el("strong", b.title), el("span", intro(b), "excerpt"));
   const author = el("span", "", "byline");
-  const portrait = el("span", Array.from(b.author)[0], "avatar");
-  portrait.style.setProperty("--hue", hue);
-  portrait.ariaHidden = "true";
   author.append(
-    portrait,
     el("span", b.author, "name"),
     el("span", b.genre, "category"),
+    duration,
   );
   if (ls[b.id]) {
     const [part, offset] = JSON.parse(ls[b.id]);
@@ -59,7 +61,8 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
       const indicator = el("span", "", "position");
       indicator.style.width = fraction * 100 + "%";
       thumb.append(indicator);
-      author.append(el("span", "이어 읽기", "continue"));
+      duration.textContent = "이어 읽기";
+      duration.classList.add("continue");
     }
   }
   description.append(author);
