@@ -501,6 +501,8 @@ async function openBook(b, restoring = false) {
 
   if (!restoring) history.pushState({ reading: b.id }, "");
   current = b;
+  setQuiet(false);
+  setColumns(localStorage.readerColumns === "1" ? 1 : 2);
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
   mark($("#keep"), b);
@@ -512,32 +514,92 @@ async function openBook(b, restoring = false) {
   const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
   loadPart(n, f);
 }
-function layout(f = 0) {
-  const width = article.clientWidth + 40;
-  pages = Math.max(1, Math.round((article.scrollWidth + 40) / width));
-  page = Math.min(pages - 1, Math.floor(f * pages));
-  article.scrollLeft = page * width;
+let columns, stride, position, readingAnchor;
+function setColumns(count) {
+  columns = count;
+  reader.dataset.columns = String(count);
+  for (const button of document.querySelectorAll("#viewMode button"))
+    button.setAttribute("aria-pressed", +button.dataset.columns === count);
+}
+function setQuiet(on) {
+  if (on) article.focus({ preventScroll: true });
+  reader.classList.toggle("quiet", on);
+  for (const node of reader.children)
+    if (!node.matches(".paper")) node.inert = on;
+}
+function layout(f = 0, anchor) {
+  const rect = article.getBoundingClientRect();
+  stride =
+    (rect.width + parseFloat(getComputedStyle(article).columnGap)) / columns;
+  // The trailing blank column is for scrolling only. Count actual text columns.
+  const offset = article.scrollLeft - rect.left;
+  const last = Array.from(article.lastElementChild?.getClientRects() || []).at(
+    -1,
+  );
+  pages = last ? Math.max(1, Math.round((last.left + offset) / stride) + 1) : 1;
+  let target = Math.min(pages - 1, Math.floor(f * pages + 1e-8));
+  if (anchor && article.contains(anchor.startContainer)) {
+    target = Math.max(
+      0,
+      Math.min(
+        pages - 1,
+        Math.floor((anchor.getBoundingClientRect().left + offset + 1) / stride),
+      ),
+    );
+  }
+  showPage(target, anchor);
+}
+function showPage(target, anchor) {
+  page = target - (target % columns);
+  position = target / pages;
+  article.scrollLeft = page * stride;
+  readingAnchor = anchor ?? visibleText();
+  const end = Math.min(page + columns, pages);
   $("#prev").disabled = !page && !part;
   $("#next").textContent =
-    page === pages - 1 && part === current.count - 1 ? "완독 ✓" : "다음 →";
+    end === pages && part === current.count - 1 ? "완독 ✓" : "다음 →";
+  const progress = (part + end / pages) / current.count;
+  const range = end === page + 1 ? String(end) : `${page + 1}–${end}`;
   $("#reader small").textContent =
-    page +
-    1 +
-    " / " +
-    pages +
-    (current.count > 1
-      ? " · " +
-        Math.ceil((100 * (part + (page + 1) / pages)) / current.count) +
-        "%"
-      : "");
+    `${range} / ${pages}` +
+    (current.count > 1 ? ` · ${Math.ceil(100 * progress)}%` : "");
   const state = JSON.parse(ls[current.id] || "[]")[2];
   ls[current.id] = JSON.stringify(
-    state ? [part, page / pages, state] : [part, page / pages],
+    state ? [part, position, state] : [part, position],
   );
   ls["time" + current.id] = Date.now();
-  $("#progress").value = (part + (page + 1) / pages) / current.count;
+  $("#progress").value = progress;
   scheduleSync(current.id);
 }
+// Keep the first visible text in view as type size or column width changes.
+function visibleText() {
+  const rect = article.getBoundingClientRect();
+  const left = rect.left + 10 + (Math.round(position * pages) - page) * stride;
+  const top = rect.top + 18;
+  const caret = document.caretPositionFromPoint?.(left, top);
+  let anchor;
+  if (caret) {
+    anchor = document.createRange();
+    anchor.setStart(caret.offsetNode, caret.offset);
+    anchor.collapse(true);
+  } else anchor = document.caretRangeFromPoint?.(left, top);
+  const text = anchor?.startContainer;
+  if (text?.nodeType !== Node.TEXT_NODE || !article.contains(text)) return null;
+  // A collapsed caret on a column break can belong to the preceding line.
+  if (anchor.startOffset < text.length)
+    anchor.setEnd(text, anchor.startOffset + 1);
+  const x = anchor.getBoundingClientRect().left;
+  return x >= left - 11 && x < left + stride - 10 ? anchor : null;
+}
+function reflow(change) {
+  change();
+  if (pages) layout(position, readingAnchor);
+}
+for (const button of document.querySelectorAll("#viewMode button"))
+  button.onclick = () => {
+    localStorage.readerColumns = button.dataset.columns;
+    reflow(() => setColumns(+button.dataset.columns));
+  };
 let preload;
 function fetchPart(b, n) {
   return fetch("/data/" + b.id + "/" + n + ".txt").then((r) => {
@@ -596,11 +658,18 @@ document.addEventListener("visibilitychange", () => {
     activityTimer = 0;
   } else startReading();
 });
-toc.onchange = () => loadPart(+toc.value);
-$("#prev").onclick = () =>
-  page ? layout((page - 0.9) / pages) : part && loadPart(part - 1, 1);
+toc.onchange = () => {
+  setQuiet(true);
+  loadPart(+toc.value);
+};
+$("#prev").onclick = () => {
+  setQuiet(true);
+  if (page) showPage(page - columns);
+  else if (part) loadPart(part - 1, 1);
+};
 $("#next").onclick = () => {
-  if (page + 1 < pages) layout((page + 1.1) / pages);
+  setQuiet(true);
+  if (page + columns < pages) showPage(page + columns);
   else if (part + 1 < current.count) loadPart(part + 1);
   else {
     active();
@@ -634,6 +703,7 @@ reader.onclose = () => {
   if (reader.open) return;
   if (history.state?.reading) history.back();
   token++;
+  readingAnchor = null;
   preload = null;
   flush();
   clearTimeout(activityTimer);
@@ -642,6 +712,12 @@ reader.onclose = () => {
 };
 reader.onkeydown = (e) => {
   if (e.target === toc) return;
+  if (e.key === "Tab" && reader.classList.contains("quiet")) setQuiet(false);
+  if (e.target === article && ["Enter", " "].includes(e.key)) {
+    e.preventDefault();
+    setQuiet(!reader.classList.contains("quiet"));
+  }
+  if (["ArrowRight", "ArrowLeft"].includes(e.key)) e.preventDefault();
   if (e.key === "ArrowRight") $("#next").click();
   if (e.key === "ArrowLeft") $("#prev").click();
 };
@@ -654,11 +730,25 @@ for (const [k, v] of [
       15,
       Math.min(31, Number(ls.font || 19) + v),
     );
-    article.style.fontSize = ls.font + "px";
-    if (pages) layout(page / pages);
+    reflow(() => {
+      article.style.fontSize = ls.font + "px";
+    });
   };
 window.onresize = () => {
-  if (reader.open && pages) layout(page / pages);
+  if (reader.open && pages) layout(position, readingAnchor);
+};
+reader.addEventListener("click", (event) => {
+  if (event.target === reader && reader.classList.contains("quiet"))
+    setQuiet(false);
+});
+article.onclick = (event) => {
+  if (!getSelection().isCollapsed) return;
+  const fraction =
+    (event.clientX - article.getBoundingClientRect().left) /
+    article.clientWidth;
+  if (fraction < 0.25) $("#prev").click();
+  else if (fraction > 0.75) $("#next").click();
+  else setQuiet(!reader.classList.contains("quiet"));
 };
 let x;
 article.ontouchstart = (e) => (x = e.touches[0].clientX);

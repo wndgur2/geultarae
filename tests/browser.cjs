@@ -68,9 +68,34 @@ const { chromium } = require("playwright-core"),
     await click(".card");
     await p.waitForSelector("article p");
     assert.equal(await p.locator("#toc option").count(), 10);
+    assert.equal(await p.getAttribute("#reader", "data-columns"), "2");
+    assert.match(await p.innerText("#reader small"), /^1–2 /);
+    await click("#next");
+    await p.waitForSelector("#reader.quiet");
+    assert.equal(
+      await p.locator("#toc").evaluate((e) => e.parentElement.inert),
+      true,
+    );
+    assert.match(await p.innerText("#reader small"), /^3(–4)? /);
+    const spread = await p.innerText("#reader small");
+    await click("article");
+    await click('[data-columns="1"]');
+    assert.equal(
+      await p
+        .locator("article")
+        .evaluate((e) => getComputedStyle(e).columnCount),
+      "1",
+    );
+    await click('[data-columns="2"]');
+    assert.equal(await p.innerText("#reader small"), spread);
+    await p.keyboard.press("ArrowLeft");
+    assert.match(await p.innerText("#reader small"), /^1–2 /);
+    await click("article");
     await p.selectOption("#toc", "9");
+    await p.waitForSelector("#reader.quiet");
     // A short final chapter can fit on one page. Next would finish the book.
-    if ((await p.innerText("#next")).includes("다음")) await click("#next");
+    if ((await p.innerText("#next")).includes("다음"))
+      await p.keyboard.press("ArrowRight");
     // The dialog loses [open] before its asynchronous close handler runs.
     await p.evaluate(
       () =>
@@ -101,7 +126,7 @@ const { chromium } = require("playwright-core"),
     await click('.card:has-text("숲의 안쪽")');
     await p.waitForSelector("article p");
     for (let i = 0; i < 40 && (await p.locator("#reader").isVisible()); i++)
-      await click("#next");
+      await p.keyboard.press("ArrowRight");
     await btn("다음 글 읽기");
     await p.waitForSelector("#reader[open] article p");
     assert.ok(!(await p.innerText("#reader strong")).includes("숲의 안쪽"));
@@ -198,8 +223,10 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#search input"), name);
     await click(".card");
     await p.waitForSelector("article p");
+    await click('[data-columns="1"]');
     await click("#next");
     assert.match(await p.innerText("#reader small"), /^2 /);
+    await click("article");
     await p.screenshot({ path: "work/reader.png" });
     const guest = await b.newPage();
     const book = (

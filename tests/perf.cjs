@@ -53,14 +53,16 @@ const { chromium } = require("playwright-core"),
                 !document.querySelector("#next").disabled &&
                 document
                   .querySelector("#reader small")
-                  .textContent.startsWith("1 /"),
+                  .textContent.startsWith("1–2 /"),
               "first page was not ready",
             );
           }),
         );
         pageMs.push(await time(() => document.querySelector("#next").click()));
         if (
-          !document.querySelector("#reader small").textContent.startsWith("2 /")
+          !/^3(–4)? \//.test(
+            document.querySelector("#reader small").textContent,
+          )
         )
           throw Error("page did not advance");
         document.querySelector("#prev").click();
