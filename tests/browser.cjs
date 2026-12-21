@@ -72,8 +72,18 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector("article p");
     assert.equal(await p.locator("#toc option").count(), 10);
     await p.selectOption("#toc", "9");
-    await click("#next");
-    await p.evaluate(() => history.back());
+    // A short final chapter can fit on one page. Next would finish the book.
+    if ((await p.innerText("#next")).includes("다음")) await click("#next");
+    // The dialog loses [open] before its asynchronous close handler runs.
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          document
+            .querySelector("#reader")
+            .addEventListener("close", () => resolve(), { once: true });
+          history.back();
+        }),
+    );
     await p.waitForSelector("#reader", { state: "hidden" });
     assert.ok(p.url().endsWith("#library"));
     await p.evaluate(() => history.forward());
