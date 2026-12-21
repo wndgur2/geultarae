@@ -44,10 +44,10 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.locator("#toc option").count(), 10);
     await p.selectOption("#toc", "9");
     await click("#next");
-    await p.goBack();
+    await p.evaluate(() => history.back());
     await p.waitForSelector("#reader", { state: "hidden" });
     assert.ok(p.url().endsWith("#library"));
-    await p.goForward();
+    await p.evaluate(() => history.forward());
     await p.waitForSelector("#reader[open] article p");
     assert.equal(await p.inputValue("#toc"), "9");
     await click("#reader [data-close]");
@@ -127,7 +127,7 @@ const { chromium } = require("playwright-core"),
     )[0];
     await guest.goto(host + "/#read/" + book.id);
     await guest.waitForSelector("article p", { timeout: 3000 });
-    await guest.goBack();
+    await guest.evaluate(() => history.back());
     await guest.waitForSelector("#reader", { state: "hidden" });
     assert.ok(guest.url().endsWith("#home"));
     await guest.close();
