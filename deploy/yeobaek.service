@@ -1,0 +1,32 @@
+[Unit]
+Description=Yeobaek ebook server
+After=network.target
+[Service]
+Type=simple
+User=yeobaek
+StateDirectory=yeobaek
+StateDirectoryMode=0700
+WorkingDirectory=/opt/yeobaek
+Environment=YB_SECURE=1
+EnvironmentFile=-/etc/yeobaek.env
+Environment=YB_DATA=/var/lib/yeobaek
+ExecStart=/opt/yeobaek/yeobaek
+UMask=0077
+Restart=on-failure
+RestartSec=3
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1536M
+TasksMax=128
+[Install]
+WantedBy=multi-user.target

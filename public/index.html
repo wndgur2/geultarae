@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>여백 — 누구나 책을 내고 읽는 곳</title
+  ><meta
+    name="description"
+    content="첫 문장으로 책을 만나고, 내 원고를 한 권의 전자책으로 펴내세요. 출판도 독서도 무료예요."
+  /><link rel="icon" href="/mark.svg" /><link
+    rel="stylesheet"
+    href="/ikki/ds.min.css"
+  />
+  <link rel="preload" as="image" href="/art/feed.webp" />
+  <script defer src="/ikki/ds.js"></script>
+  <link rel="stylesheet" href="/style.css" /><link
+    rel="stylesheet"
+    href="/feed.css"
+  />
+  <header>
+    <nav>
+      <a class="brand" href="#home" aria-label="여백 홈"
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 128 38"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <circle cx="23" cy="8.5" r="6.1" fill="#da5835" />
+          <path
+            d="M2 8C12 8 20 16 21 26C16 21 9 18 2 18Z M44 8C34 8 26 16 25 26C30 21 37 18 44 18Z M2 21C11 21 19 25 22 34C15 29 9 29 2 29Z M44 21C35 21 27 25 24 34C31 29 37 29 44 29Z"
+          />
+          <g transform="translate(53 0)" fill-rule="evenodd">
+            <path
+              d="M11 6C-2 6-3 30 10 30C24 30 24 6 11 6ZM10 8.4C17 8.4 18 27.6 11 27.6C4 27.6 3 8.4 10 8.4Z"
+            />
+            <path
+              d="M22 2L31 3.5L30 6V30L26 35H25V24H18V21H25V14H18V11H25V6L22 3ZM36 3L43 4V10H50V3L56 4V19H37V6ZM43 12.5V16.5H50V12.5ZM58 2L65 3V10H68V1L74 2V20H68V12.5H65V20H60V5ZM40 22H74V33L69 36H68V25H43Z"
+            />
+          </g></svg
+      ></a>
+      <label id="search"
+        ><i data-icon="search"></i
+        ><input
+          type="search"
+          placeholder="제목, 작가, 첫 문장 검색"
+          aria-label="제목, 작가, 첫 문장 검색" /></label
+      ><button class="primary ds-btn ds-btn--primary" id="publish">
+        <i data-icon="plus"></i>올리기
+      </button>
+      <button class="ds-btn ds-btn--ghost" id="account" aria-label="계정">
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="8.5" r="3.75" />
+          <path d="M4.75 20a7.25 7.25 0 0 1 14.5 0" />
+        </svg>
+        <span>로그인</span>
+      </button>
+    </nav>
+  </header>
+  <aside aria-label="피드 탐색">
+    <a href="#home"><i data-icon="home"></i>홈</a>
+    <a href="#new"><i data-icon="spark"></i>최신</a>
+    <a href="#history"><i data-icon="history"></i>읽은 기록</a>
+    <a href="#library"><i data-icon="save"></i>저장함</a>
+  </aside>
+  <main>
+    <section id="catalog">
+      <div class="filters">
+        <div id="genres" aria-label="분야"></div>
+        <select aria-label="정렬">
+          <option>기본순</option>
+          <option>최신순</option>
+          <option>제목순</option>
+          <option>짧은 글부터</option>
+        </select>
+      </div>
+      <h1 hidden></h1>
+      <div id="grid"></div>
+      <button class="ds-btn ds-btn--secondary" id="more" hidden>더 보기</button>
+    </section>
+  </main>
+  <dialog id="editor" class="ds-dialog" aria-label="글 올리기">
+    <form>
+      <div class="row">
+        <h2>글 올리기</h2>
+        <button type="button" data-close aria-label="닫기">✕</button>
+      </div>
+      <label class="drop"
+        ><i data-icon="upload"></i
+        ><strong>원고를 고르거나 여기로 끌어오세요</strong
+        ><small>PDF · DOCX · Markdown · TXT / 최대 25 MB</small
+        ><input type="file" id="file" accept=".pdf,.docx,.txt,.md"
+      /></label>
+      <p role="status"></p>
+      <fieldset hidden>
+        <details>
+          <summary>자동 목차와 본문 미리보기</summary>
+          <div id="preview"></div>
+        </details>
+        <div class="meta">
+          <label class="uploadCover"
+            >썸네일 선택<small>가로 16:9</small
+            ><input
+              type="file"
+              id="photo"
+              accept="image/jpeg,image/png,image/webp"
+          /></label>
+          <div>
+            <label
+              >제목<input
+                class="ds-input"
+                name="title"
+                maxlength="100"
+                required /></label
+            ><label
+              >작가명<input
+                class="ds-input"
+                name="author"
+                required
+                maxlength="50"
+            /></label>
+          </div>
+        </div>
+        <label>분야<select class="ds-input" name="genre"></select></label
+        ><label
+          >글 소개<textarea
+            class="ds-input"
+            name="description"
+            rows="3"
+            maxlength="800"
+          ></textarea>
+        </label>
+        <label class="rights"
+          ><input id="rights" type="checkbox" required /> 이 원고와 표지를
+          무료로 공개할 권리가 있습니다.</label
+        ><button class="primary ds-btn ds-btn--primary">무료로 출판하기</button>
+      </fieldset>
+    </form>
+  </dialog>
+  <dialog id="reader" aria-label="전자책 읽기">
+    <div class="bar">
+      <button data-close aria-label="서점으로 돌아가기">←</button
+      ><strong></strong
+      ><button id="smaller" aria-label="글자 줄이기">가−</button
+      ><button id="larger" aria-label="글자 키우기">가+</button
+      ><button id="keep" aria-label="서재에 저장"></button>
+    </div>
+    <div class="readerLine">
+      <select id="toc" aria-label="목차"></select
+      ><button id="share" aria-label="책 링크 복사">
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5"
+          />
+        </svg></button
+      ><button id="report">신고</button>
+    </div>
+    <progress
+      id="progress"
+      class="ds-progress"
+      aria-label="독서 진행률"
+      max="1"
+    ></progress>
+    <article tabindex="0"></article>
+    <div class="bar">
+      <button id="prev">← 이전</button><small></small
+      ><button id="next">다음 →</button>
+    </div>
+  </dialog>
+
+  <footer>
+    <span class="imprint"
+      ><svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 46 38"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <circle cx="23" cy="8.5" r="6.1" fill="#da5835" />
+        <path
+          d="M2 8C12 8 20 16 21 26C16 21 9 18 2 18Z M44 8C34 8 26 16 25 26C30 21 37 18 44 18Z M2 21C11 21 19 25 22 34C15 29 9 29 2 29Z M44 21C35 21 27 25 24 34C31 29 37 29 44 29Z"
+        /></svg
+      >여백</span
+    ><span class="motto">누구나 쓰고 읽는 곳</span
+    ><button id="policy">이용 안내 및 개인정보</button
+    ><label
+      >화면
+      <select id="theme">
+        <option value="">자동</option>
+        <option value="light">밝게</option>
+        <option value="dark">어둡게</option>
+      </select></label
+    >
+  </footer>
+  <dialog id="panel" class="ds-dialog" aria-labelledby="panelTitle">
+    <div class="row">
+      <h2 id="panelTitle"></h2>
+      <button
+        class="ds-btn ds-btn--ghost ds-btn--icon"
+        data-close
+        aria-label="닫기"
+      >
+        ✕
+      </button>
+    </div>
+    <div class="ds-stack" id="panelBody"></div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</html>

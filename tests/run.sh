@@ -1,0 +1,30 @@
+#!/bin/bash
+set -eu
+mkdir -p work
+export YB_DATA=$(mktemp -d "$PWD/work/test.XXXXXX")
+export YB_BIND=127.0.0.1:4273
+unset YB_SECURE
+exe=target/release/yeobaek
+start(){
+ "$exe" &
+ server=$!
+ trap 'kill "$server" 2>/dev/null || true' EXIT
+ for _ in {1..50}; do
+   sleep .08
+   kill -0 "$server"
+   if curl -fs "http://$YB_BIND/api/health" >/dev/null;then return;fi
+ done
+ exit 1
+}
+start
+node tests/api.mjs
+node tests/browser.cjs
+kill "$server";wait "$server" || true
+mkdir "$YB_DATA/restore"
+cp "$YB_DATA/snapshot.db" "$YB_DATA/restore/yeobaek.sqlite3"
+export YB_DATA="$YB_DATA/restore"
+start
+curl -sf "http://$YB_BIND/api/books" | grep -q '두 장'
+"$exe" --retention
+echo 'Restore OK'
+node tests/perf.cjs

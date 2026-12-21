@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily verified Yeobaek snapshot
+[Timer]
+OnCalendar=*-*-* 03:10:00 UTC
+Persistent=yes
+[Install]
+WantedBy=timers.target

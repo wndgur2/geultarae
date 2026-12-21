@@ -1,0 +1,12 @@
+{
+  "name": "yeobaek",
+  "private": true,
+  "scripts": {
+    "test": "bash tests/run.sh",
+    "test:tls": "bash tests/tls.sh"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3"
+  }
+}

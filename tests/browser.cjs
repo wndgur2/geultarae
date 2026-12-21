@@ -1,0 +1,158 @@
+const { chromium } = require("playwright-core"),
+  assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+  });
+  const errors = [],
+    host = "http://127.0.0.1:4273";
+  let p = await b.newPage({ viewport: { width: 1360, height: 940 } });
+  p.setDefaultTimeout(4200);
+  p.on("pageerror", (e) => errors.push(e.message));
+  const click = (s) => p.click(s),
+    btn = (t) => p.getByRole("button", { name: t, exact: true }).click(),
+    fill = (s, t) => p.fill(s, t);
+  try {
+    await p.goto(host, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await p.waitForSelector(".card");
+    await p.waitForTimeout(300);
+    for (const width of [1360, 768, 320, 390]) {
+      await p.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+      await p.waitForTimeout(150);
+      assert.equal(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+      console.log(
+        width,
+        await p.evaluate(() => [
+          document.body.scrollWidth,
+          document.querySelector("nav").offsetHeight,
+          getComputedStyle(document.querySelector("#publish")).backgroundColor,
+        ]),
+      );
+      await p.screenshot({ path: "work/view" + width + ".png" });
+    }
+    assert.equal(await p.locator(".entry").count(), 9);
+    await click(".entry .bookmark");
+    await click('a[href="#library"]');
+    await p.waitForFunction(
+      () => document.querySelectorAll(".entry").length === 1,
+    );
+    await click(".entry .bookmark");
+    await click('a[href="#home"]');
+    await p.waitForFunction(
+      () => document.querySelectorAll(".entry").length === 9,
+    );
+    await click(".card");
+    await p.waitForSelector("article p");
+    for (let i = 0; i < 8 && (await p.locator("#reader").isVisible()); i++)
+      await click("#next");
+    await btn("다음 글 읽기");
+    await p.waitForSelector("#reader strong:has-text('여름의 끝')");
+    await p.keyboard.press("Escape");
+    await click('a[href="#history"]');
+    await p.waitForSelector(".remove");
+    await click('a[href="#home"]');
+    await fill("#search input", "지구로 보낸");
+    assert.equal(await p.innerText(".entry strong"), "궤도 밖에서");
+    await fill("#search input", "");
+    await p.selectOption("#theme", "dark");
+    await p.screenshot({ path: "work/dark.png" });
+    await p.selectOption("#theme", "light");
+    const name = "test" + Date.now(),
+      password = "example-test-1234";
+    await click("#publish");
+    await btn("회원가입");
+    await fill("#panel input[name=name]", name);
+    await fill("[name=password]", password);
+    await p.check("#panel input[type=checkbox]");
+    await btn("회원가입");
+    await p.waitForSelector("#panel code");
+    const code = await p.innerText("#panel code");
+    assert.equal(code.length, 32);
+    await btn("보관했어요");
+    const pdfPage = await b.newPage();
+    await pdfPage.setContent(
+      "<h1>Chapter 1</h1><p>Test PDF</p><h1>Chapter 2</h1><p>Second</p>",
+    );
+    const pdf = await pdfPage.pdf();
+    await pdfPage.close();
+    await p.setInputFiles("#file", {
+      name: "proof.pdf",
+      mimeType: "application/pdf",
+      buffer: pdf,
+    });
+    await p.waitForSelector('#preview:has-text("Chapter 2")', {
+      state: "attached",
+    });
+    await p.setInputFiles("#file", {
+      name: "테스트.md",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        "# 첫 장\n" +
+          "첫 장의 문장입니다. ".repeat(5000) +
+          "\n# 두 번째 장\n마지막 문장입니다.",
+      ),
+    });
+    await fill("[name=author]", name);
+    await p.setInputFiles("#photo", "tests/fixtures/cover.webp");
+    await p.check("#rights");
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: "work/editor.png" });
+    await btn("무료로 출판하기");
+    await p.waitForSelector("#editor", { state: "hidden" });
+    await fill("#search input", name);
+    await click(".card");
+    await p.waitForSelector("article p");
+    await click("#next");
+    assert.match(await p.innerText("#reader small"), /^2 /);
+    await p.screenshot({ path: "work/reader.png" });
+    const guest = await b.newPage();
+    const book = (
+      await (await guest.request.get(host + "/api/books")).json()
+    )[0];
+    await guest.goto(host + "/#read/" + book.id);
+    await guest.waitForSelector("article p", { timeout: 3000 });
+    await guest.close();
+    await p.selectOption("#toc", { index: 1 });
+    await p.waitForSelector("text=마지막 문장입니다.");
+    await p.keyboard.press("Escape");
+    await click("#account");
+    await btn("정보 수정");
+    await fill("[name=title]", "두 번째 제목");
+    await btn("변경 사항 저장");
+    await p.waitForSelector("#editor", { state: "hidden" });
+    await click("#account");
+    await btn("로그아웃");
+    await p.waitForSelector("#account[aria-label=로그인]");
+    await click("#account");
+    await btn("비밀번호를 잊었어요");
+    await fill("[name=name]", name);
+    await fill("[name=code]", code);
+    await fill("[name=password]", password + "1");
+    await btn("비밀번호 재설정");
+    await btn("보관했어요");
+    await click('a[href="#library"]');
+    await click(".card");
+    await p.waitForSelector("text=마지막 문장입니다.");
+    await p.keyboard.press("Escape");
+    await click("#account");
+    await btn("삭제");
+    await btn("영구 삭제");
+    await p.waitForSelector("text=출판한 책 0권");
+    await btn("회원 탈퇴");
+    await fill("[name=confirm]", name);
+    await fill("[name=password]", password + "1");
+    await btn("계정과 출판물 영구 삭제");
+    await p.waitForSelector("#account[aria-label=로그인]");
+    assert.deepEqual(errors, []);
+    console.log("browser OK");
+  } catch (e) {
+    console.error(errors, e);
+    await p.screenshot({ path: "work/failure.png" });
+    process.exitCode = 1;
+  } finally {
+    await b.close();
+  }
+})();

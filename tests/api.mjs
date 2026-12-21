@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+const base = "http://127.0.0.1:4273",
+  exe = "target/release/yeobaek";
+async function call(path, cookie = "", data, expected = 200, extra = {}) {
+  const response = await fetch(base + "/api/" + path, {
+    headers: { Cookie: cookie, "X-Yeobaek": "1", ...extra },
+    ...(data === undefined
+      ? {}
+      : {
+          method: "POST",
+          body: typeof data === "string" ? data : JSON.stringify(data),
+        }),
+  });
+  const value = await response.json();
+  assert.equal(response.status, expected, path + " " + value.error);
+  if (path === "signup" && expected === 200) {
+    const s = response.headers.get("set-cookie");
+    assert.match(s, /HttpOnly/);
+    return s.split(";")[0];
+  }
+  return value;
+}
+const password = "only-for-tests-741",
+  signup = (name) => call("signup", "", { name, password });
+const author = await signup("author"),
+  reader = await signup("reader"),
+  admin = await signup("operator");
+execFileSync(exe, ["--admin", "operator"]);
+await call("import", "", "text", 401, { "X-Format": "txt" });
+await call("import", reader, "text", 403, {
+  "X-Format": "txt",
+  "Sec-Fetch-Site": "cross-site",
+});
+await call("admin", reader, undefined, 404);
+await call("import", reader, "", 400, { "X-Format": "txt" });
+const text = "# 하나\n" + "한글 문장입니다.\n".repeat(410000) + "# 둘\n끝";
+console.time("import " + Buffer.byteLength(text) + " bytes");
+const { id, toc } = await call("import", author, text, 200, {
+  "X-Format": "md",
+});
+console.timeEnd("import " + Buffer.byteLength(text) + " bytes");
+assert.deepEqual(toc, ["하나", "둘"]);
+const meta = {
+  id,
+  title: "두 장",
+  author: "글쓴이",
+  description: "설명",
+  genre: "소설",
+  rights: true,
+};
+await call("publish", reader, meta, 400);
+await call("publish", author, { ...meta, rights: false }, 400);
+console.time("publish");
+const book = await call("publish", author, meta);
+console.timeEnd("publish");
+assert.ok(book.count > 100);
+const body = () => fetch(base + "/data/" + id + "/0.txt");
+assert.match(await (await body()).text(), /한글/);
+const feed = await call("books");
+assert.equal(feed.length, 1);
+assert.equal(feed[0].excerpt.length, 170);
+assert.ok(feed[0].chars > 3000000);
+await call("edit", reader, meta, 404);
+await call("remove", reader, { id }, 404);
+await call("sync", reader, { id, pos: [2, 0.4], saved: true });
+assert.equal((await call("me", reader)).shelf[0].pos, "[2,0.4]");
+await call("activity", reader, { id });
+await call("report", reader, { id, reason: "검토 요청" });
+assert.equal((await call("admin", admin)).reports[0].book, id);
+await call("moderate", reader, { id, decision: "hide" }, 404);
+await call("moderate", admin, { id, decision: "hide" });
+assert.equal((await body()).status, 404);
+assert.equal((await call("books")).length, 0);
+await call("moderate", admin, { id, decision: "restore" });
+assert.equal((await body()).status, 200);
+const backup = resolve(process.env.YB_DATA, "snapshot.db");
+execFileSync(exe, ["--backup", backup]);
+await call("remove", author, { id });
+assert.equal((await body()).status, 404);
+assert.equal((await call("me", reader)).shelf.length, 0);
+await call("logout", admin, {});
+assert.equal((await call("me", admin)).name, "");
+assert.equal((await call("books")).length, 0);
+console.log("API OK");

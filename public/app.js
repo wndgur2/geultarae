@@ -1,0 +1,967 @@
+import { feedItem, view, pages as headings, sizeOf, intro } from "./feed.js";
+import { originals } from "./originals.js";
+const $ = (s) => document.querySelector(s),
+  el = (tag, t, c) =>
+    Object.assign(document.createElement(tag), {
+      textContent: t,
+      className: c || "",
+    });
+const paths = {
+  plus: "M12 4v16M4 12h16",
+  home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
+  history: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2",
+  spark:
+    "M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z M20 2v5 M17.5 4.5h5",
+
+  search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
+  pen: "M14 5l5 5M3 21l5-1L21 7q2-2-4-5L4 15z",
+  save: "M5 3h14v18l-7-5-7 5z",
+  read: "M12 6q-5-3-10-1v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15",
+  upload: "M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5",
+};
+const icon = (k, on = false) =>
+  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="' +
+  (on ? "currentColor" : "none") +
+  '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  paths[k] +
+  '"/></svg>';
+document
+  .querySelectorAll("i")
+  .forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
+let ls = localStorage,
+  saved = new Set(JSON.parse(ls.saved || "[]")),
+  me = { name: "" },
+  limit = 36,
+  editing = null,
+  opening = 0;
+const note = (t) => window.ds.toast(t);
+const genres = ["전체", "소설", "에세이", "인문", "자기계발", "여행", "기타"],
+  search = $("#search input"),
+  reader = $("#reader"),
+  editor = $("#editor"),
+  form = $("form"),
+  article = $("article"),
+  toc = $("#toc");
+let books = [],
+  genre = "전체",
+  current,
+  part,
+  page,
+  pages,
+  token = 0,
+  activityTimer;
+async function api(path, data, format) {
+  const res = await fetch(
+    "/api/" + path,
+    data
+      ? {
+          method: "POST",
+          keepalive: path === "sync",
+          headers: {
+            "X-Yeobaek": "1",
+            "X-Account": me.name,
+            "X-Format": format || "",
+          },
+          body: format ? data : JSON.stringify(data),
+        }
+      : {},
+  );
+  const val = await res.json();
+  if (!res.ok) throw Error(val.error);
+  return val;
+}
+const active = () =>
+  me.name &&
+  current &&
+  api("activity", { id: current.id }).catch(() =>
+    note("활동 기록을 저장하지 못했어요."),
+  );
+let queue = Promise.resolve();
+function sync(id) {
+  if (!me.name) return;
+  const data = { id, saved: saved.has(id), pos: JSON.parse(ls[id] || "null") };
+  queue = queue
+    .then(() => api("sync", data))
+    .catch(() =>
+      note(
+        "저장한 글과 읽은 기록을 동기화하지 못했어요. 로그인 상태를 확인하세요.",
+      ),
+    );
+}
+function mark(btn, b) {
+  btn.innerHTML = icon("save", saved.has(b.id));
+  btn.setAttribute("aria-label", saved.has(b.id) ? "저장 취소" : "나중에 읽기");
+  btn.setAttribute("aria-pressed", saved.has(b.id));
+  btn.onclick = () => {
+    if (saved.has(b.id)) saved.delete(b.id);
+    else saved.add(b.id);
+    ls.saved = JSON.stringify([...saved]);
+    sync(b.id);
+    mark(btn, b);
+    render();
+    if (!reader.open)
+      note(saved.has(b.id) ? "저장함에 담았어요." : "저장을 취소했어요.");
+  };
+}
+let readingOrder = [];
+function clearHistory(b) {
+  dialog(
+    "읽은 기록 삭제",
+    el(
+      "p",
+      "《" + b.title + "》의 읽던 위치를 지울까요? 저장 여부는 바뀌지 않아요.",
+    ),
+    button("취소", () => panel.close()),
+    button(
+      "삭제",
+      () => {
+        delete ls[b.id];
+        delete ls["time" + b.id];
+        sync(b.id);
+        panel.close();
+        render();
+      },
+      "danger",
+    ),
+  );
+}
+function render() {
+  const mode = view(),
+    q = search.value.trim().toLowerCase(),
+    sort = $("#catalog select").selectedIndex;
+  document.querySelectorAll("aside a").forEach((a) => {
+    if (a.hash === "#" + mode) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  const heading = $("#catalog h1");
+  heading.hidden = mode === "home" && !q;
+  heading.textContent = q ? headings[mode] + " 검색 결과" : headings[mode];
+  $("#catalog select").options[0].textContent =
+    mode === "history" ? "최근 읽은 순" : mode === "new" ? "최신순" : "기본순";
+  $("#catalog select").options[1].hidden = mode === "new";
+  $("#genres").replaceChildren(
+    ...genres.map((g) => {
+      const btn = el("button", g, g === genre ? "active" : "");
+      btn.setAttribute("aria-pressed", g === genre);
+      btn.onclick = () => {
+        limit = 36;
+        genre = g;
+        render();
+        $("#genres .active").focus({ preventScroll: true });
+      };
+      return btn;
+    }),
+  );
+  const all = [...books, ...originals.slice().sort((a, b) => a.tile - b.tile)];
+  const matches = all.filter(
+    (b) =>
+      (mode !== "library" || saved.has(b.id)) &&
+      (mode !== "history" || ls[b.id]) &&
+      (genre === "전체" || genre === b.genre) &&
+      (!q ||
+        (b.title + " " + b.author + " " + intro(b).slice(0, 170))
+          .toLowerCase()
+          .includes(q)),
+  );
+  if (sort === 2) matches.sort((a, b) => a.title.localeCompare(b.title, "ko"));
+  else if (sort === 3) matches.sort((a, b) => sizeOf(a) - sizeOf(b));
+  else if (sort === 1 || mode === "new")
+    matches.sort((a, b) => (b.created || 0) - (a.created || 0));
+  else if (mode === "history")
+    matches.sort((a, b) => ls["time" + b.id] - ls["time" + a.id]);
+  else if (mode === "home" && !q && genre === "전체") {
+    // Mix new community posts with the original collection.
+    const fresh = matches.filter((b) => !b.text),
+      curated = matches.filter((b) => b.text);
+    if (fresh.length && curated.length) {
+      matches.length = 0;
+      for (let i = 0; i < curated.length; i++) {
+        if (i % 3 === 0 && i > 0 && fresh.length) matches.push(fresh.shift());
+        matches.push(curated[i]);
+      }
+      matches.push(...fresh);
+    }
+  }
+  readingOrder = matches;
+  $("#more").hidden = matches.length <= limit;
+  const grid = $("#grid");
+  grid.replaceChildren(
+    ...matches
+      .slice(0, limit)
+      .map((b) => feedItem(b, { el, mark, openBook, ls, clearHistory })),
+  );
+  if (!matches.length) {
+    const filtered = q || genre !== "전체";
+    const empty = el("div", "", "empty");
+    empty.append(
+      el(
+        "p",
+        filtered
+          ? "이 조건에 맞는 글이 없어요."
+          : mode === "history"
+            ? "읽은 글이 여기에 표시돼요."
+            : "다음에 읽고 싶은 글의 저장 아이콘을 눌러 보세요.",
+      ),
+    );
+    empty.append(
+      button(
+        filtered ? "검색 조건 지우기" : "홈에서 글 찾기",
+        () => {
+          search.value = "";
+          genre = "전체";
+          if (!filtered) location.hash = "home";
+          render();
+        },
+        "soft",
+      ),
+    );
+    grid.append(empty);
+  }
+}
+$("#more").onclick = () => {
+  limit += 36;
+  render();
+};
+search.onkeydown = (e) => {
+  if (e.key === "Enter") $("#grid .card")?.focus();
+};
+search.oninput = () => {
+  limit = 36;
+  render();
+};
+$("#catalog select").onchange = render;
+document.querySelectorAll("nav a, aside a").forEach(
+  (a) =>
+    (a.onclick = () => {
+      genre = "전체";
+      search.value = "";
+      $("#catalog select").selectedIndex = 0;
+      limit = 36;
+      window.scrollTo(0, 0);
+      render();
+    }),
+);
+
+document
+  .querySelectorAll("[data-close]")
+  .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
+async function openBook(b) {
+  const req = ++opening;
+  preload = null;
+  if (!b.toc) {
+    try {
+      const r = await fetch("/data/" + b.id + "/book.json");
+      if (!r.ok) throw Error();
+      b = await r.json();
+    } catch {
+      return note("공개 중인 책을 찾을 수 없어요.");
+    }
+  }
+  if (req !== opening) return;
+  $("#report").hidden = !!b.text;
+  $("#reader").setAttribute("aria-label", b.title + " 읽기");
+
+  current = b;
+  reader.showModal();
+  $("#reader strong").textContent = b.title + " · " + b.author;
+  mark($("#keep"), b);
+  toc.replaceChildren(...b.toc.map(([name, n]) => new Option(name, n)));
+  article.replaceChildren();
+  pages = 0;
+  $("#next").disabled = $("#prev").disabled = true;
+  article.style.fontSize = (ls.font || 19) + "px";
+  const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
+  loadPart(n, f);
+}
+function layout(f = 0) {
+  const width = article.clientWidth + 40;
+  pages = Math.max(1, Math.round((article.scrollWidth + 40) / width));
+  page = Math.min(pages - 1, Math.floor(f * pages));
+  article.scrollLeft = page * width;
+  $("#prev").disabled = !page && !part;
+  $("#next").textContent =
+    page === pages - 1 && part === current.count - 1 ? "완독 ✓" : "다음 →";
+  $("#reader small").textContent =
+    page +
+    1 +
+    " / " +
+    pages +
+    (current.count > 1
+      ? " · " +
+        Math.ceil((100 * (part + (page + 1) / pages)) / current.count) +
+        "%"
+      : "");
+  ls[current.id] = JSON.stringify([part, page / pages]);
+  ls["time" + current.id] = Date.now();
+  $("#progress").value = (part + (page + 1) / pages) / current.count;
+  scheduleSync(current.id);
+}
+let preload;
+function fetchPart(b, n) {
+  return fetch("/data/" + b.id + "/" + n + ".txt").then((r) => {
+    if (!r.ok) throw Error();
+    return r.text();
+  });
+}
+async function loadPart(n, f = 0) {
+  const id = ++token,
+    b = current;
+  try {
+    const txt =
+      b.text ||
+      (preload?.id === b.id && preload.n === n ? await preload.text : null) ||
+      (await fetchPart(b, n));
+    if (id !== token) return;
+    part = n;
+    $("#next").disabled = false;
+    const [name, start] = b.toc.findLast(([, v]) => v <= n);
+    toc.value = start;
+    article.replaceChildren();
+    if (n === 0 && b.description)
+      article.append(el("p", b.description, "intro"));
+    if (start === n) article.append(el("h2", name));
+    for (const l of txt.split("\n")) if (l) article.append(el("p", l));
+    layout(f);
+    preload =
+      n + 1 < b.count
+        ? { id: b.id, n: n + 1, text: fetchPart(b, n + 1).catch(() => null) }
+        : null;
+    if (!activityTimer) startReading();
+  } catch {
+    if (id !== token) return;
+    reader.close();
+    note("본문을 불러오지 못했어요.");
+  }
+}
+function startReading() {
+  if (!reader.open || !pages || document.hidden || activityTimer) return;
+  activityTimer = setTimeout(() => {
+    if (reader.open && !document.hidden) active();
+  }, 10000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(activityTimer);
+    activityTimer = 0;
+  } else startReading();
+});
+toc.onchange = () => loadPart(+toc.value);
+$("#prev").onclick = () =>
+  page ? layout((page - 0.9) / pages) : part && loadPart(part - 1, 1);
+$("#next").onclick = () => {
+  if (page + 1 < pages) layout((page + 1.1) / pages);
+  else if (part + 1 < current.count) loadPart(part + 1);
+  else {
+    active();
+    ls[current.id] = "[0,0]";
+    scheduleSync(current.id);
+    reader.close();
+    const list =
+      readingOrder.length > 1 ? readingOrder : [...books, ...originals];
+    const idx = list.findIndex((b) => b.id === current.id);
+    const next = list[(idx + 1) % list.length];
+    if (next && next.id !== current.id) {
+      dialog(
+        "다음 글",
+        el("strong", next.title),
+        el("p", next.author + " · " + next.genre),
+        el("p", intro(next).slice(0, 110)),
+        button(
+          "다음 글 읽기",
+          () => {
+            panel.close();
+            openBook(next);
+          },
+          "primary",
+        ),
+        button("목록으로", () => panel.close(), "ghost"),
+      );
+    }
+  }
+};
+reader.onclose = () => {
+  token++;
+  preload = null;
+  flush();
+  clearTimeout(activityTimer);
+  activityTimer = 0;
+  render();
+};
+reader.onkeydown = (e) => {
+  if (e.target === toc) return;
+  if (e.key === "ArrowRight") $("#next").click();
+  if (e.key === "ArrowLeft") $("#prev").click();
+};
+for (const [k, v] of [
+  ["smaller", -2],
+  ["larger", 2],
+])
+  $("#" + k).onclick = () => {
+    ls.font = localStorage.font = Math.max(
+      15,
+      Math.min(31, Number(ls.font || 19) + v),
+    );
+    article.style.fontSize = ls.font + "px";
+    if (pages) layout(page / pages);
+  };
+window.onresize = () => {
+  if (reader.open && pages) layout(page / pages);
+};
+let x;
+article.ontouchstart = (e) => (x = e.touches[0].clientX);
+article.ontouchend = (e) => {
+  const dx = e.changedTouches[0].clientX - x;
+  if (Math.abs(dx) > 50) $(dx < 0 ? "#next" : "#prev").click();
+};
+const status = $("form p"),
+  fields = $("fieldset"),
+  cover = $(".uploadCover"),
+  drop = $(".drop");
+let draft,
+  picture = "",
+  seq = 0;
+genres.slice(1).forEach((g) => form.elements.genre.add(new Option(g, g)));
+$("#publish").onclick = () => {
+  if (!me.name) return auth("login", true);
+  if (editing || (!draft && !$("#file").disabled)) resetEditor();
+  editor.showModal();
+};
+async function upload(file) {
+  if ($("#file").disabled || !file || fields.disabled || editing) return;
+  const n = ++seq;
+  $("#file").disabled = true;
+  draft = null;
+  fields.hidden = true;
+  status.textContent = "원고를 편집하는 중이에요…";
+  try {
+    if (file.size > 25000000) throw Error("25 MB 이하의 파일을 선택하세요.");
+    const d = await api(
+      "import",
+      file,
+      file.name.split(".").pop().toLowerCase(),
+    );
+    if (n !== seq) return;
+    draft = d;
+    status.textContent = file.name;
+    form.elements.title.value = file.name.replace(/\.[^.]+$/, "");
+    drop.querySelector("strong").textContent = "원고 교체";
+    $("#preview").textContent = d.toc.join("\n") + "\n\n" + d.preview;
+    fields.hidden = false;
+  } catch (e) {
+    if (n === seq) {
+      status.textContent = e.message;
+      drop.querySelector("strong").textContent =
+        "원고를 고르거나 여기로 끌어오세요";
+    }
+  } finally {
+    $("#file").disabled = false;
+  }
+}
+$("#file").onchange = (e) => upload(e.target.files[0]);
+drop.ondragover = (e) => e.preventDefault();
+drop.ondrop = (e) => {
+  e.preventDefault();
+  upload(e.dataTransfer.files[0]);
+};
+$("#photo").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const submit = $("fieldset button");
+  submit.disabled = true;
+  try {
+    const i = await createImageBitmap(file),
+      c = document.createElement("canvas");
+    c.width = 960;
+    c.height = 540;
+    const s = Math.max(960 / i.width, 540 / i.height);
+    c.getContext("2d").drawImage(
+      i,
+      (960 - i.width * s) / 2,
+      (540 - i.height * s) / 2,
+      i.width * s,
+      i.height * s,
+    );
+    i.close();
+    const jpg = c.toDataURL("image/jpeg", 0.88);
+    picture = jpg.split(",")[1];
+    cover.style.backgroundImage = "url(" + jpg + ")";
+    cover.style.color = "transparent";
+  } catch {
+    status.textContent = "표지 이미지를 확인해 주세요.";
+  } finally {
+    submit.disabled = false;
+  }
+};
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  if ((!draft && !editing) || fields.hidden || fields.disabled) return;
+  fields.disabled = true;
+  $("#file").disabled = true;
+  try {
+    const v = {
+      id: editing?.id || draft.id,
+      cover: picture,
+      rights: $("#rights").checked,
+    };
+    for (const k of ["title", "genre", "author", "description"])
+      v[k] = form.elements[k].value;
+    if (editing) {
+      await api("edit", v);
+      editor.close();
+      resetEditor();
+      await refresh();
+      note("글 정보를 수정했어요.");
+      return;
+    }
+    const b = await api("publish", v);
+    books.unshift(b);
+    saved.add(b.id);
+    ls.saved = JSON.stringify([...saved]);
+    sync(b.id);
+    editor.close();
+    form.reset();
+    fields.hidden = true;
+    draft = null;
+    picture = "";
+    cover.removeAttribute("style");
+    status.textContent = "";
+    genre = "전체";
+    search.value = "";
+    location.hash = "new";
+    $("#catalog select").selectedIndex = 0;
+    render();
+    window.scrollTo(0, 0);
+    note("글을 올렸어요. 저장함에서도 볼 수 있어요.");
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    fields.disabled = false;
+    $("#file").disabled = false;
+  }
+};
+let syncTimer, pendingId;
+function scheduleSync(id) {
+  pendingId = id;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(flush, 400);
+}
+function flush() {
+  if (pendingId) sync(pendingId);
+  pendingId = null;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) flush();
+});
+function resetEditor() {
+  editing = null;
+  seq++;
+  form.reset();
+  fields.hidden = true;
+  drop.hidden = false;
+  drop.querySelector("strong").textContent =
+    "원고를 고르거나 여기로 끌어오세요";
+  draft = null;
+  picture = "";
+  cover.removeAttribute("style");
+  status.textContent = "";
+  $("#editor h2").textContent = "글 올리기";
+  $("fieldset button").textContent = "무료로 출판하기";
+  $("details").hidden = false;
+  $("#rights").required = true;
+  $(".rights").hidden = false;
+}
+const panel = $("#panel"),
+  content = $("#panelBody");
+function dialog(title, ...nodes) {
+  $("#panelTitle").textContent = title;
+  content.replaceChildren(...nodes);
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+  content.querySelector("input,textarea,button")?.focus();
+}
+function button(t, fn, kind = "secondary") {
+  const b = el("button", t, "ds-btn ds-btn--" + kind);
+  b.type = "button";
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await fn();
+    } catch (e) {
+      note(e.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+function input(name, label, type = "text", auto = "off") {
+  const wrap = el("label", "", "ds-field"),
+    i = el(type === "textarea" ? "textarea" : "input", "", "ds-input");
+  i.name = name;
+  i.required = true;
+  i.autocomplete = auto;
+  if (type !== "textarea") i.type = type;
+  else {
+    i.maxLength = 500;
+    i.rows = 4;
+  }
+  if (type === "password") {
+    i.minLength = 12;
+    i.maxLength = 128;
+  }
+  if (name === "name") {
+    i.pattern = "[a-zA-Z0-9_]{3,32}";
+    i.maxLength = 32;
+    i.autocapitalize = "none";
+  }
+  wrap.append(el("span", label, "ds-label"), i);
+  return wrap;
+}
+function submitForm(label, fn, danger = false) {
+  const f = el("form", "", "ds-stack"),
+    err = el("p", "", "error"),
+    submit = el(
+      "button",
+      label,
+      "ds-btn ds-btn--" + (danger ? "danger" : "primary"),
+    );
+  err.role = "alert";
+  f.append(err, submit);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    err.textContent = "";
+    submit.disabled = true;
+    try {
+      await fn(Object.fromEntries(new FormData(f)));
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  return f;
+}
+function auth(mode = "login", publish = false) {
+  const login = mode === "login",
+    signup = mode === "signup",
+    title = login ? "로그인" : signup ? "회원가입" : "비밀번호 재설정";
+  const f = submitForm(title, async (data) => {
+    const result = await api(mode, data);
+    await identify();
+    const done = () => {
+      panel.close();
+      if (publish) editor.showModal();
+      else note("로그인했어요.");
+    };
+    if (result.recovery)
+      dialog(
+        "복구 코드를 보관하세요",
+        el(
+          "p",
+          "비밀번호를 잊었을 때 필요한 일회용 코드입니다. 이 창을 닫으면 다시 표시되지 않아요.",
+        ),
+        el("code", result.recovery),
+        button("코드 복사", async () => {
+          await navigator.clipboard.writeText(result.recovery);
+          note("복사했어요.");
+        }),
+        button("보관했어요", done, "primary"),
+      );
+    else done();
+  });
+  const name = input(
+    "name",
+    login ? "아이디" : "아이디 · 영문, 숫자, 밑줄 3~32자",
+    "text",
+    "username",
+  );
+  f.prepend(
+    name,
+    ...(mode === "recover" ? [input("code", "복구 코드")] : []),
+    input(
+      "password",
+      login ? "비밀번호" : "새 비밀번호 · 12자 이상",
+      "password",
+      login ? "current-password" : "new-password",
+    ),
+  );
+  if (signup) {
+    const consent = el("label", "", "rights"),
+      box = el("input", "");
+    box.type = "checkbox";
+    box.required = true;
+    consent.append(box, " 이용 안내와 개인정보 처리 내용을 확인했어요.");
+    f.lastChild.before(
+      button(
+        "이용 안내 및 개인정보",
+        () => policy(() => auth(mode, publish)),
+        "ghost",
+      ),
+      consent,
+    );
+  }
+  dialog(
+    title,
+    el(
+      "p",
+      publish
+        ? "로그인하면 원고를 올려 무료로 책을 낼 수 있어요."
+        : "다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.",
+    ),
+    f,
+    button(
+      login ? "회원가입" : "로그인으로 돌아가기",
+      () => auth(login ? "signup" : "login", publish),
+      "soft",
+    ),
+    ...(login
+      ? [button("비밀번호를 잊었어요", () => auth("recover", publish), "ghost")]
+      : []),
+  );
+}
+async function identify() {
+  const next = await api("me");
+  if (me.name !== next.name) resetEditor();
+  me = next;
+  ls = me.name ? {} : localStorage;
+  saved = new Set(JSON.parse(ls.saved || "[]"));
+  if (me.name) {
+    ls.font = localStorage.font;
+    for (const b of me.shelf) {
+      if (b.saved) saved.add(b.id);
+      if (b.pos) {
+        ls[b.id] = b.pos;
+        ls["time" + b.id] = b.time;
+      }
+    }
+  }
+  $("#account span").textContent = me.name || "로그인";
+  $("#account").setAttribute("aria-label", me.name ? "계정 관리" : "로그인");
+  render();
+}
+async function signout(key = "logout", data = {}) {
+  await queue;
+  await api(key, data);
+  location.replace(location.pathname);
+  location.reload();
+}
+function deleteAccount() {
+  const f = submitForm(
+    "계정과 출판물 영구 삭제",
+    (v) => signout("delete-account", v),
+    true,
+  );
+  f.prepend(
+    input("confirm", "아이디를 입력하세요"),
+    input("password", "비밀번호", "password", "current-password"),
+  );
+  dialog(
+    "회원 탈퇴",
+    el(
+      "p",
+      me.name +
+        " 계정과 모든 출판물, 저장한 글 목록, 활동 기록을 삭제합니다. 되돌릴 수 없어요.",
+    ),
+    f,
+    button("취소", account),
+  );
+}
+async function account() {
+  if (!me.name) return auth();
+  const mine = await api("mine");
+  const nodes = mine.map((b) => {
+    const card = el("section", "", "manage"),
+      actions = el("div", "", "ds-row");
+    actions.append(
+      button("정보 수정", () => {
+        resetEditor();
+        editing = b;
+        panel.close();
+        drop.hidden = true;
+        fields.hidden = false;
+        $("#editor h2").textContent = "글 정보 수정";
+        $("fieldset button").textContent = "변경 사항 저장";
+        $("details").hidden = true;
+        $("#rights").required = false;
+        $(".rights").hidden = true;
+        for (const k of ["title", "author", "description", "genre"])
+          form.elements[k].value = b[k];
+        if (b.image) {
+          cover.style.backgroundImage = "url(/data/" + b.id + "/cover.jpg)";
+          cover.style.color = "transparent";
+        }
+        editor.showModal();
+      }),
+      button(
+        "삭제",
+        () =>
+          dialog(
+            "책 삭제",
+            el(
+              "p",
+              "《" +
+                b.title +
+                "》 원고와 표지를 영구 삭제합니다. 모든 독자의 저장함에서 사라지며 복구할 수 없어요.",
+            ),
+            button("취소", account),
+            button(
+              "영구 삭제",
+              async () => {
+                await api("remove", { id: b.id });
+                await refresh();
+                await account();
+                note("삭제했어요.");
+              },
+              "danger",
+            ),
+          ),
+        "ghost",
+      ),
+    );
+    card.append(
+      el("strong", b.title),
+      el("small", b.visible ? " · 공개 중" : " · 공개 중지"),
+      actions,
+    );
+    return card;
+  });
+  dialog(
+    me.name,
+    el("strong", "출판한 책 " + mine.length + "권"),
+    ...nodes,
+    button(
+      "새 글 올리기",
+      () => {
+        panel.close();
+        $("#publish").click();
+      },
+      "primary",
+    ),
+    ...(me.admin ? [button("운영 현황과 신고 관리", admin)] : []),
+    button("로그아웃", () => signout()),
+    button("회원 탈퇴", deleteAccount, "ghost"),
+  );
+}
+async function admin() {
+  const { stats: s, reports } = await api("admin");
+  dialog(
+    "운영 현황",
+    el("strong", "4주 연속 활동 " + s.retained + " / 100명"),
+    el(
+      "p",
+      "이번 주 활동 " +
+        s.active +
+        "명 · 회원 " +
+        s.users +
+        "명 · 공개 도서 " +
+        s.books +
+        "권",
+    ),
+    el("strong", "신고 및 공개 중지 목록"),
+    ...reports.map((r) => {
+      const card = el("section", "", "manage"),
+        row = el("div", "", "ds-row");
+      const decide = (label, decision) =>
+        button(label, async () => {
+          await api("moderate", { id: r.book, decision });
+          await refresh();
+          await admin();
+        });
+      if (r.visible) {
+        row.append(
+          button(
+            "본문 확인",
+            () => {
+              panel.close();
+              return openBook({ id: r.book });
+            },
+            "ghost",
+          ),
+        );
+        row.append(decide("공개 중지", "hide"), decide("신고 종결", "dismiss"));
+      } else row.append(decide("다시 공개", "restore"));
+      card.append(el("strong", r.title), el("p", r.reason), row);
+      return card;
+    }),
+  );
+}
+$("#account").onclick = () => account().catch((e) => note(e.message));
+$("#report").onclick = () => {
+  if (!me.name) {
+    reader.close();
+    return auth();
+  }
+  const f = submitForm("신고 제출", async (data) => {
+    await api("report", { ...data, id: current.id });
+    panel.close();
+    note("신고를 접수했어요.");
+  });
+  f.prepend(input("reason", "신고 사유 · 500자 이내", "textarea"));
+  dialog(
+    "《" + current.title + "》 신고",
+    el("p", "저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요."),
+    f,
+  );
+};
+$("#share").onclick = async () => {
+  const link = location.origin + "/#read/" + current.id;
+  try {
+    await navigator.clipboard.writeText(link);
+    note("책 링크를 복사했어요.");
+  } catch {
+    dialog("책 링크", el("code", link));
+  }
+};
+function policy(back) {
+  dialog(
+    "이용 안내 및 개인정보",
+    ...(me.contact ? [el("p", "운영 및 권리 침해 문의 · " + me.contact)] : []),
+    el("strong", "무료로 읽고 출판하기"),
+    el(
+      "p",
+      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 작가명과 책은 누구나 볼 수 있어요. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
+    ),
+    el("strong", "저장하는 정보"),
+    el(
+      "p",
+      "로그인 없이 읽으면 저장함과 읽던 위치는 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 읽던 위치, 출판물과 신고 내용을 서버에 보관합니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
+    ),
+    el(
+      "p",
+      "원고를 선택하면 서버로 전송됩니다. 미출판 원고는 새 원고로 교체하거나 24시간이 지나면 정리합니다. 탈퇴하면 계정과 관련 데이터를 운영 저장소에서 삭제합니다. 운영 백업은 7일이 지난 후 다음 정기 백업 때 정리합니다. 복구 코드가 없으면 비밀번호를 재설정할 수 없습니다.",
+    ),
+    button("확인", back || (() => panel.close()), "primary"),
+  );
+}
+$("#policy").onclick = () => policy();
+$("#theme").value = localStorage.getItem("ds-theme") || "";
+$("#theme").onchange = (e) => ds.setTheme(e.target.value);
+async function refresh() {
+  books = await api("books");
+  render();
+}
+async function route() {
+  if (location.hash.startsWith("#read/")) {
+    const id = location.hash.slice(6),
+      b = [...books, ...originals].find((b) => b.id === id);
+    history.replaceState(null, "", "#home");
+    if (b) await openBook(b);
+    else note("공개된 책을 찾을 수 없어요.");
+  } else render();
+}
+window.onhashchange = () => {
+  window.scrollTo(0, 0);
+  route();
+};
+window.addEventListener("focus", () => {
+  if (!reader.open && !editor.open && !panel.open)
+    queue.then(() => Promise.all([identify(), refresh()])).catch(() => {});
+});
+render();
+try {
+  await Promise.all([identify(), refresh()]);
+  await route();
+} catch {
+  note("여백에 연결하지 못했어요. 새로고침해 주세요.");
+}
