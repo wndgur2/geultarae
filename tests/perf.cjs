@@ -9,9 +9,8 @@ const { chromium } = require("playwright-core"),
       viewport: { width: 1280, height: 850 },
     });
     const host = "http://127.0.0.1:4273";
-    await page.goto(host, { waitUntil: "commit", timeout: 60000 });
     page.setDefaultTimeout(60000);
-    await page.waitForSelector(".card");
+    await require("./open-feed.cjs")(page, host);
     const book = (
       await (await page.request.get(host + "/api/books")).json()
     )[0];

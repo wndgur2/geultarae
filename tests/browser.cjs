@@ -9,17 +9,14 @@ const { chromium } = require("playwright-core"),
   let p = await b.newPage({ viewport: { width: 1360, height: 940 } });
   p.setDefaultTimeout(process.env.CI ? 15000 : 4200);
   p.on("pageerror", (e) => errors.push(e.message));
+  p.on("requestfailed", (r) =>
+    console.warn(new URL(r.url()).pathname, r.failure()?.errorText),
+  );
   const click = (s) => p.click(s),
     btn = (t) => p.getByRole("button", { name: t, exact: true }).click(),
     fill = (s, t) => p.fill(s, t);
   try {
-    await p.goto(host, {
-      waitUntil: "commit",
-      timeout: process.env.CI ? 60000 : 15000,
-    });
-    await p.waitForSelector(".card", {
-      timeout: process.env.CI ? 60000 : 15000,
-    });
+    await require("./open-feed.cjs")(p, host);
     await p.waitForTimeout(300);
     for (const width of [1360, 768, 320, 390]) {
       await p.setViewportSize({ width, height: width < 500 ? 844 : 960 });
