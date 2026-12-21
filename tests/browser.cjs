@@ -7,13 +7,16 @@ const { chromium } = require("playwright-core"),
   const errors = [],
     host = "http://127.0.0.1:4273";
   let p = await b.newPage({ viewport: { width: 1360, height: 940 } });
-  p.setDefaultTimeout(4200);
+  p.setDefaultTimeout(process.env.CI ? 15000 : 4200);
   p.on("pageerror", (e) => errors.push(e.message));
   const click = (s) => p.click(s),
     btn = (t) => p.getByRole("button", { name: t, exact: true }).click(),
     fill = (s, t) => p.fill(s, t);
   try {
-    await p.goto(host, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await p.goto(host, {
+      waitUntil: "domcontentloaded",
+      timeout: process.env.CI ? 60000 : 15000,
+    });
     await p.waitForSelector(".card");
     await p.waitForTimeout(300);
     for (const width of [1360, 768, 320, 390]) {
@@ -126,7 +129,9 @@ const { chromium } = require("playwright-core"),
       await (await guest.request.get(host + "/api/books")).json()
     )[0];
     await guest.goto(host + "/#read/" + book.id);
-    await guest.waitForSelector("article p", { timeout: 3000 });
+    await guest.waitForSelector("article p", {
+      timeout: process.env.CI ? 15000 : 3000,
+    });
     await guest.evaluate(() => history.back());
     await guest.waitForSelector("#reader", { state: "hidden" });
     assert.ok(guest.url().endsWith("#home"));
