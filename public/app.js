@@ -1,4 +1,5 @@
-import { feedItem, view, pages as headings, sizeOf, intro } from "./feed.js";
+import { buildIndex, rank, homeFeed } from "./recommend.js";
+import { feedItem, view, pages as headings, intro } from "./feed.js";
 import { originals } from "./originals.js";
 const $ = (s) => document.querySelector(s),
   el = (tag, t, c) =>
@@ -7,6 +8,8 @@ const $ = (s) => document.querySelector(s),
       className: c || "",
     });
 const paths = {
+  follow:
+    "M15 21v-2a6 6 0 0 0-12 0v2 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19 7v8 M15 11h8",
   plus: "M12 4v16M4 12h16",
   home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   history: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2",
@@ -29,6 +32,7 @@ document
   .querySelectorAll("i")
   .forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
 let ls = localStorage,
+  following = new Set(JSON.parse(ls.following || "[]")),
   saved = new Set(JSON.parse(ls.saved || "[]")),
   me = { name: "" },
   limit = 36,
@@ -96,6 +100,7 @@ function mark(btn, b) {
     if (saved.has(b.id)) saved.delete(b.id);
     else saved.add(b.id);
     ls.saved = JSON.stringify([...saved]);
+    if (!ls[b.id]) ls["time" + b.id] = Date.now();
     sync(b.id);
     mark(btn, b);
     render();
@@ -117,6 +122,7 @@ function clearHistory(b) {
       () => {
         delete ls[b.id];
         delete ls["time" + b.id];
+        if (saved.has(b.id)) ls["time" + b.id] = Date.now();
         sync(b.id);
         panel.close();
         render();
@@ -152,6 +158,34 @@ function editProfile(id, bio) {
   dialog("작가 소개 수정", f);
 }
 const siteTitle = document.title;
+function subscriptionButton(id) {
+  const on = following.has(id);
+  const btn = button(
+    on ? "구독 중" : "구독",
+    async () => {
+      const account = me.name;
+      if (account) await api("subscribe", { id, following: !on });
+      if (account !== me.name) return;
+      if (on) following.delete(id);
+      else following.add(id);
+      if (!account) localStorage.following = JSON.stringify([...following]);
+      btn.replaceWith(subscriptionButton(id));
+      render();
+      note(
+        on
+          ? "구독을 취소했어요."
+          : account
+            ? "구독 탭에 추가했어요."
+            : "이 기기에서 구독해요.",
+      );
+    },
+    on ? "secondary" : "primary",
+  );
+  btn.setAttribute("aria-pressed", on);
+  btn.title = on ? "구독 취소" : "작가 구독";
+  btn.classList.add("follow");
+  return btn;
+}
 let profileRequest = 0,
   catalogReady = false;
 async function renderProfile() {
@@ -211,6 +245,7 @@ async function renderProfile() {
       "secondary",
     ),
   );
+  actions.prepend(subscriptionButton(id));
   page.append(avatar, intro, actions);
   if (tile !== undefined) {
     bio.textContent = introductions[id];
@@ -229,7 +264,41 @@ async function renderProfile() {
       actions.append(button("소개 다시 불러오기", renderProfile, "ghost"));
   }
 }
-let previousMode, beforeProfile;
+let previousMode, beforeProfile, index;
+function recommendations(all) {
+  const history = [];
+  const ids = new Set([
+    ...saved,
+    ...Object.keys(ls).filter((k) => /^(s[0-8]|[0-9a-f]{32})$/.test(k)),
+  ]);
+  if (!ids.size && !following.size) return [];
+  index ??= buildIndex(all);
+  for (const id of ids) {
+    if (!index.byId.has(id)) continue;
+    history.push({
+      id,
+      saved: saved.has(id),
+      pos: JSON.parse(ls[id] || "null"),
+      time: Number(ls["time" + id]) || 0,
+    });
+  }
+  return rank(index, history, following);
+}
+function authorList(all, visible) {
+  const bar = $("#subscribedAuthors");
+  bar.replaceChildren();
+  const seen = new Set();
+  if (visible)
+    for (const b of all) {
+      if (!following.has(b.authorId) || seen.has(b.authorId)) continue;
+      seen.add(b.authorId);
+      const link = el("a", b.author);
+      link.href = "#author/" + b.authorId;
+      bar.append(link);
+    }
+  bar.hidden = !seen.size;
+}
+
 function render() {
   const mode = view();
   if (mode !== previousMode) {
@@ -237,24 +306,20 @@ function render() {
       beforeProfile = {
         genre,
         query: search.value,
-        sort: $("#catalog select").selectedIndex,
         limit,
       };
       genre = "전체";
       search.value = "";
       limit = 36;
-      $("#catalog select").selectedIndex = 0;
     } else if (beforeProfile) {
       genre = beforeProfile.genre;
       search.value = beforeProfile.query;
       limit = beforeProfile.limit;
-      $("#catalog select").selectedIndex = beforeProfile.sort;
       beforeProfile = null;
     }
     previousMode = mode;
   }
-  const q = search.value.trim().toLowerCase(),
-    sort = $("#catalog select").selectedIndex;
+  const q = search.value.trim().toLowerCase();
   document.querySelectorAll("aside a").forEach((a) => {
     if (a.hash === "#" + mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -274,9 +339,6 @@ function render() {
     : q
       ? headings[mode] + " 검색 결과"
       : headings[mode];
-  $("#catalog select").options[0].textContent =
-    mode === "history" ? "최근 읽은 순" : mode === "new" ? "최신순" : "기본순";
-  $("#catalog select").options[1].hidden = mode === "new";
   $("#genres").replaceChildren(
     ...genres.map((g) => {
       const btn = el("button", g, g === genre ? "active" : "");
@@ -291,9 +353,12 @@ function render() {
     }),
   );
   const all = [...books, ...originals.slice().sort((a, b) => a.tile - b.tile)];
-  const matches = all.filter(
+  authorList(all, mode === "following");
+  const reasons = new Map();
+  let matches = all.filter(
     (b) =>
       (!authorPage || b.authorId === location.hash.slice(8)) &&
+      (mode !== "following" || following.has(b.authorId)) &&
       (mode !== "library" || saved.has(b.id)) &&
       (mode !== "history" || ls[b.id]) &&
       (genre === "전체" || genre === b.genre) &&
@@ -302,32 +367,29 @@ function render() {
           .toLowerCase()
           .includes(q)),
   );
-  if (sort === 2) matches.sort((a, b) => a.title.localeCompare(b.title, "ko"));
-  else if (sort === 3) matches.sort((a, b) => sizeOf(a) - sizeOf(b));
-  else if (sort === 1 || mode === "new")
+  if (mode === "new" || mode === "following")
     matches.sort((a, b) => (b.created || 0) - (a.created || 0));
   else if (mode === "history")
     matches.sort((a, b) => ls["time" + b.id] - ls["time" + a.id]);
   else if (mode === "home" && !q && genre === "전체") {
-    // Mix new community posts with the original collection.
-    const fresh = matches.filter((b) => b.tile === undefined),
-      curated = matches.filter((b) => b.tile !== undefined);
-    if (fresh.length && curated.length) {
-      matches.length = 0;
-      for (let i = 0; i < curated.length; i++) {
-        if (i % 3 === 0 && i > 0 && fresh.length) matches.push(fresh.shift());
-        matches.push(curated[i]);
-      }
-      matches.push(...fresh);
-    }
+    const picks = recommendations(all);
+    for (const { book, reason } of picks) reasons.set(book.id, reason);
+    matches = homeFeed(all, picks);
   }
   readingOrder = matches;
   $("#more").hidden = matches.length <= limit;
   const grid = $("#grid");
   grid.replaceChildren(
-    ...matches
-      .slice(0, limit)
-      .map((b) => feedItem(b, { el, mark, openBook, ls, clearHistory })),
+    ...matches.slice(0, limit).map((b) =>
+      feedItem(b, {
+        el,
+        mark,
+        openBook,
+        ls,
+        clearHistory,
+        reason: reasons.get(b.id),
+      }),
+    ),
   );
   if (authorPage && !matches.length && !q) {
     heading.hidden = true;
@@ -343,9 +405,11 @@ function render() {
         "p",
         filtered
           ? "이 조건에 맞는 글이 없어요."
-          : mode === "history"
-            ? "읽은 글이 여기에 표시돼요."
-            : "다음에 읽고 싶은 글의 저장 아이콘을 눌러 보세요.",
+          : mode === "following"
+            ? "작가 이름을 누르고 구독하면 새 책을 여기서 볼 수 있어요."
+            : mode === "history"
+              ? "읽은 글이 여기에 표시돼요."
+              : "다음에 읽고 싶은 글의 저장 아이콘을 눌러 보세요.",
       ),
     );
     empty.append(
@@ -374,14 +438,12 @@ search.oninput = () => {
   limit = 36;
   render();
 };
-$("#catalog select").onchange = render;
 document.querySelectorAll("nav a, aside a,.imprint").forEach(
   (a) =>
     (a.onclick = () => {
       beforeProfile = null;
       genre = "전체";
       search.value = "";
-      $("#catalog select").selectedIndex = 0;
       limit = 36;
       window.scrollTo(0, 0);
       render();
@@ -468,7 +530,10 @@ function layout(f = 0) {
         Math.ceil((100 * (part + (page + 1) / pages)) / current.count) +
         "%"
       : "");
-  ls[current.id] = JSON.stringify([part, page / pages]);
+  const state = JSON.parse(ls[current.id] || "[]")[2];
+  ls[current.id] = JSON.stringify(
+    state ? [part, page / pages, state] : [part, page / pages],
+  );
   ls["time" + current.id] = Date.now();
   $("#progress").value = (part + (page + 1) / pages) / current.count;
   scheduleSync(current.id);
@@ -513,7 +578,16 @@ async function loadPart(n, f = 0) {
 function startReading() {
   if (!reader.open || !pages || document.hidden || activityTimer) return;
   activityTimer = setTimeout(() => {
-    if (reader.open && !document.hidden) active();
+    if (reader.open && !document.hidden) {
+      const position = JSON.parse(ls[current.id] || "null");
+      if (!position) return;
+      if (!position[2]) {
+        position[2] = 1;
+        ls[current.id] = JSON.stringify(position);
+        scheduleSync(current.id);
+      }
+      active();
+    }
   }, 10000);
 }
 document.addEventListener("visibilitychange", () => {
@@ -530,7 +604,7 @@ $("#next").onclick = () => {
   else if (part + 1 < current.count) loadPart(part + 1);
   else {
     active();
-    ls[current.id] = "[0,0]";
+    ls[current.id] = "[0,0,2]";
     scheduleSync(current.id);
     reader.close();
     const list =
@@ -693,9 +767,11 @@ form.onsubmit = async (e) => {
       return;
     }
     const b = await api("publish", v);
+    index = null;
     books.unshift(b);
     saved.add(b.id);
     ls.saved = JSON.stringify([...saved]);
+    if (!ls[b.id]) ls["time" + b.id] = Date.now();
     sync(b.id);
     editor.close();
     form.reset();
@@ -708,7 +784,6 @@ form.onsubmit = async (e) => {
     search.value = "";
     beforeProfile = null;
     location.hash = "new";
-    $("#catalog select").selectedIndex = 0;
     render();
     window.scrollTo(0, 0);
     note("글을 올렸어요. 저장함에서도 볼 수 있어요.");
@@ -905,15 +980,16 @@ async function identify() {
   if (me.name !== next.name) resetEditor();
   me = next;
   ls = me.name ? {} : localStorage;
+  following = new Set(
+    me.name ? me.following : JSON.parse(ls.following || "[]"),
+  );
   saved = new Set(JSON.parse(ls.saved || "[]"));
   if (me.name) {
     ls.font = localStorage.font;
     for (const b of me.shelf) {
       if (b.saved) saved.add(b.id);
-      if (b.pos) {
-        ls[b.id] = b.pos;
-        ls["time" + b.id] = b.time;
-      }
+      ls["time" + b.id] = b.time;
+      if (b.pos) ls[b.id] = b.pos;
     }
   }
   $("#account span").textContent = me.name || "로그인";
@@ -1111,7 +1187,7 @@ function policy(back) {
     el("strong", "저장하는 정보"),
     el(
       "p",
-      "로그인 없이 읽으면 저장함과 읽던 위치는 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 읽던 위치, 출판물과 신고 내용을 서버에 보관합니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
+      "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 읽은 기록에서 삭제하면 해당 열람 정보는 추천에서도 제외됩니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
     ),
     el(
       "p",
@@ -1125,6 +1201,7 @@ $("#theme").value = localStorage.getItem("ds-theme") || "";
 $("#theme").onchange = (e) => ds.setTheme(e.target.value);
 async function refresh() {
   books = await api("books");
+  index = null;
   const initial = !catalogReady;
   catalogReady = true;
   render();

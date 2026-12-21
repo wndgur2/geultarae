@@ -2,6 +2,7 @@ export const pages = {
   home: "홈",
   new: "최신 글",
   history: "읽은 기록",
+  following: "구독",
   library: "저장함",
 };
 export function view() {
@@ -12,7 +13,7 @@ export function view() {
 export const sizeOf = (b) => b.chars || b.text?.length || 0;
 export const intro = (b) =>
   (b.text || b.excerpt || b.description || "").replace(/\s+/g, " ").trim();
-export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
+export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
   const group = el("div", "", "entry"),
     read = el("button", "", "card");
   const thumb = el("span", "", "visual");
@@ -55,8 +56,9 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
   link.setAttribute("aria-label", b.author + " 작가 프로필");
   author.append(link, el("span", b.genre, "category"), duration);
   if (ls[b.id]) {
-    const [part, offset] = JSON.parse(ls[b.id]);
+    const [part, offset, state] = JSON.parse(ls[b.id]);
     const fraction = (part + offset) / b.count;
+    if (state === 2 && fraction === 0) duration.textContent = "완독";
     if (fraction > 0) {
       const indicator = el("span", "", "position");
       indicator.style.width = fraction * 100 + "%";
@@ -72,7 +74,9 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory }) {
   mark(save, b);
   const excerpt = el("span", intro(b), "excerpt");
   excerpt.onclick = read.onclick;
-  group.append(read, author, excerpt, save);
+  group.append(read, author);
+  if (reason) group.append(el("span", reason, "reason"));
+  group.append(excerpt, save);
   if (view() === "history") {
     const clear = el("button", "기록 삭제", "remove");
     clear.onclick = () => clearHistory(b);

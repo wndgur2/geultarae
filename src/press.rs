@@ -140,7 +140,34 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
     }
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let missing = || Failure(404, "대상 도서를 찾을 수 없어요.".into());
+    let sample = matches!(
+        id,
+        "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8"
+    );
     match key {
+        "subscribe" => {
+            if v["following"].as_bool().ok_or("구독 상태를 확인하세요.")? {
+                if !sample
+                    && !t.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM authors a JOIN books b ON b.user=a.user
+                     AND json_extract(b.meta,'$.author')=a.pen WHERE a.id=? AND b.visible)",
+                        [id],
+                        |r| r.get::<_, bool>(0),
+                    )?
+                {
+                    return Err(Failure(404, "공개된 작가 프로필이 없어요.".into()));
+                }
+                t.execute(
+                    "INSERT OR IGNORE INTO subscriptions(user,author) VALUES(?,?)",
+                    [user, id],
+                )?;
+            } else {
+                t.execute(
+                    "DELETE FROM subscriptions WHERE user=? AND author=?",
+                    [user, id],
+                )?;
+            }
+        }
         "profile" => {
             let bio = v["bio"]
                 .as_str()
@@ -191,10 +218,6 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
             t.execute("UPDATE reports SET closed=1 WHERE book=?", [id])?;
         }
         "report" | "activity" | "sync" => {
-            let sample = matches!(
-                id,
-                "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8"
-            );
             let count = if sample {
                 10 // Each original has ten chapters.
             } else {
@@ -222,13 +245,26 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
                         .as_f64()
                         .filter(|f| (0.0..1.0).contains(f))
                         .ok_or("위치 오류")?;
-                    Some(json!([n, f]).to_string())
+                    let position = match v["pos"].get(2) {
+                        None => json!([n, f]),
+                        Some(value) => match value.as_u64() {
+                            Some(state @ (1 | 2)) => json!([n, f, state]),
+                            _ => return Err("독서 상태 오류".into()),
+                        },
+                    };
+                    Some(position.to_string())
                 };
                 let saved = v["saved"].as_bool().ok_or("저장 상태 오류")?;
                 if pos.is_none() && !saved {
                     t.execute("DELETE FROM shelf WHERE user=? AND book=?", [user, id])?;
                 } else {
-                    t.execute("INSERT INTO shelf VALUES(?,?,?,?,?) ON CONFLICT(user,book) DO UPDATE SET saved=excluded.saved,position=excluded.position,modified=excluded.modified",params![user,id,saved,pos,now()*1000])?;
+                    t.execute(
+                        "INSERT INTO shelf VALUES(?,?,?,?,?) ON CONFLICT(user,book) DO UPDATE SET
+                        saved=excluded.saved, position=excluded.position,
+                        modified=CASE WHEN shelf.position IS excluded.position
+                            THEN shelf.modified ELSE excluded.modified END",
+                        params![user, id, saved, pos, now() * 1000],
+                    )?;
                 }
             } else {
                 return Err(missing());
