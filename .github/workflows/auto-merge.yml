@@ -1,0 +1,27 @@
+name: Enable auto-merge
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize, edited, auto_merge_disabled]
+permissions: {}
+jobs:
+  enable:
+    if: >-
+      !github.event.pull_request.draft &&
+      !github.event.pull_request.auto_merge &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Metadata only. Never check out PR files in this privileged workflow.
+      - name: Enable native merge after the required checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --auto --merge --match-head-commit "$HEAD_SHA"

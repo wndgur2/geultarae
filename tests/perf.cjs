@@ -9,7 +9,8 @@ const { chromium } = require("playwright-core"),
       viewport: { width: 1280, height: 850 },
     });
     const host = "http://127.0.0.1:4273";
-    await page.goto(host);
+    await page.goto(host, { waitUntil: "commit", timeout: 60000 });
+    page.setDefaultTimeout(60000);
     await page.waitForSelector(".card");
     const book = (
       await (await page.request.get(host + "/api/books")).json()
@@ -26,6 +27,13 @@ const { chromium } = require("playwright-core"),
         await paint();
         return Math.round(performance.now() - t);
       };
+      const waitFor = async (ready, message) => {
+        const until = performance.now() + 8000;
+        while (!ready()) {
+          if (performance.now() > until) throw Error(message);
+          await new Promise((r) => setTimeout(r, 5));
+        }
+      };
       const input = document.querySelector("#search input");
       const search = (q) => {
         input.value = q;
@@ -34,18 +42,21 @@ const { chromium } = require("playwright-core"),
       const searchMs = [],
         openMs = [],
         pageMs = [];
-      const load = performance.getEntriesByType("navigation")[0].loadEventEnd;
+      const feedReady = Math.round(performance.now());
       for (let i = 0; i < 5; i++) {
         searchMs.push(await time(() => search("글쓴이")));
         openMs.push(
           await time(async () => {
             document.querySelector(".card").click();
-            const until = performance.now() + 3000;
-            while (
-              !document.querySelector("article p") &&
-              performance.now() < until
-            )
-              await new Promise((r) => setTimeout(r, 2));
+            await waitFor(
+              () =>
+                document.querySelector("#reader[open] article p") &&
+                !document.querySelector("#next").disabled &&
+                document
+                  .querySelector("#reader small")
+                  .textContent.startsWith("1 /"),
+              "first page was not ready",
+            );
           }),
         );
         pageMs.push(await time(() => document.querySelector("#next").click()));
@@ -55,11 +66,15 @@ const { chromium } = require("playwright-core"),
           throw Error("page did not advance");
         document.querySelector("#prev").click();
         document.querySelector("#reader").close();
+        await waitFor(
+          () => !history.state?.reading,
+          "reader history did not close",
+        );
         await paint();
         search("");
         await paint();
       }
-      return { load, searchMs, openMs, pageMs };
+      return { feedReady, searchMs, openMs, pageMs };
     });
     console.log("Chrome ms", times);
     const latency = [];
