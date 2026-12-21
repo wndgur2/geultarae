@@ -65,6 +65,7 @@ const { chromium } = require("playwright-core"),
     await p.waitForFunction(
       () => document.querySelectorAll(".entry").length === 1,
     );
+    await require("./motion.cjs")(p);
     await click(".card");
     await p.waitForSelector("article p");
     assert.equal(await p.locator("#toc option").count(), 10);

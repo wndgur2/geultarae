@@ -1,0 +1,47 @@
+const assert = require("node:assert/strict");
+
+// Pause on insertion rather than racing the duration on a busy CI runner.
+module.exports = async function checkMotion(p) {
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await p.evaluate(() => {
+    const paper = document.querySelector(".paper");
+    const observer = new MutationObserver(() => {
+      const stage = paper.querySelector(".book-motion");
+      if (!stage) return;
+      for (const a of stage.getAnimations({ subtree: true })) a.pause();
+    });
+    observer.observe(paper, { childList: true });
+    window.stopWatchingPaper = () => observer.disconnect();
+  });
+  await p.click(".card");
+  const stack = p.locator(".book-motion");
+  await stack.waitFor();
+  assert.equal(
+    await stack.locator(".board .coverTitle").textContent(),
+    await p.locator(".card .coverTitle").textContent(),
+  );
+  assert.equal(
+    await stack.locator(".verso h2").textContent(),
+    await p.locator("article h2").textContent(),
+  );
+  const oldRight = await stack.locator(".book-block .print-area").textContent();
+  assert.ok(oldRight.trim());
+  await p.keyboard.press("ArrowRight");
+  const leaf = stack.locator(".bend").first();
+  assert.equal(
+    await leaf.locator(".leaf-face:not(.verso) .print-area").textContent(),
+    oldRight,
+  );
+  const back = await leaf.locator(".verso .print-area").textContent();
+  assert.ok(back.trim() && back !== oldRight);
+  assert.equal(await stack.count(), 1);
+  await p.evaluate(() => window.stopWatchingPaper());
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await stack.waitFor({ state: "detached" });
+  await p.keyboard.press("ArrowLeft");
+  assert.equal(await stack.count(), 0);
+  assert.match(await p.innerText("#reader small"), /^1–2 /);
+  await p.evaluate(() => history.back());
+  await p.waitForSelector("#reader", { state: "hidden" });
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+};
