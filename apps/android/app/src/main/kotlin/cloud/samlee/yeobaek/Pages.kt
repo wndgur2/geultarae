@@ -18,6 +18,8 @@ import cloud.samlee.yeobaek.engine.Part
 
 /** One part of a book, set in type and cut into pages between lines. */
 class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Float) {
+    private val starts = mutableListOf<Int>()
+
     /** Lines [first, end) of the layout. */
     class Page(val layout: TextLayoutResult, val first: Int, val end: Int) {
         val top get() = layout.getLineTop(first)
@@ -31,7 +33,7 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
     val pages: List<Page> = buildList {
         val area = this@Pages.size
         val layout = measurer.measure(
-            compose(part, fontSize),
+            compose(part, fontSize, starts),
             TextStyle(fontFamily = FontFamily.Serif, fontSize = fontSize.sp),
             constraints = Constraints(maxWidth = area.width),
         )
@@ -46,12 +48,15 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
     }
 
     fun pageAt(character: Int) = pages.indexOfLast { it.character <= character }.coerceAtLeast(0)
+
+    fun pageOf(paragraph: Int) = pageAt(starts.getOrElse(paragraph) { 0 })
 }
 
 /** By default, the first and last line of every paragraph lose their spacing. */
 private val FULL_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
-private fun compose(part: Part, size: Float): AnnotatedString = buildAnnotatedString {
+/** Adds the place of each paragraph to `starts`. */
+private fun compose(part: Part, size: Float, starts: MutableList<Int>): AnnotatedString = buildAnnotatedString {
     fun add(text: String, scale: Float = 1f, weight: FontWeight = FontWeight.Normal, after: Float) {
         val line = if (weight == FontWeight.Bold) 1.5f else 1.9f
         withStyle(ParagraphStyle(lineHeight = (size * scale * line).sp, lineHeightStyle = FULL_LINES)) {
@@ -64,5 +69,8 @@ private fun compose(part: Part, size: Float): AnnotatedString = buildAnnotatedSt
     }
     part.introduction?.let { add(it, scale = .85f, after = 2f) }
     part.title?.let { add(it, scale = 1.45f, weight = FontWeight.Bold, after = 1.2f) }
-    for (paragraph in part.paragraphs) add(paragraph, after = .8f)
+    for (paragraph in part.paragraphs) {
+        starts += length
+        add(paragraph, after = .8f)
+    }
 }

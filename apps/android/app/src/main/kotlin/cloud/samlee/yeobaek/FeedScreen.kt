@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AmpStories
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -94,6 +97,8 @@ fun FeedScreen(
     open: (String, List<String>) -> Unit,
     showAuthor: (String) -> Unit,
     showAccount: () -> Unit,
+    showSettings: () -> Unit,
+    showShorts: () -> Unit,
 ) {
     var feed by rememberSaveable { mutableStateOf(Feed.HOME) }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -123,6 +128,9 @@ fun FeedScreen(
                     IconButton(showAccount, Modifier.testTag("account")) {
                         Icon(Icons.Outlined.AccountCircle, model.account.name?.let { "$it 계정" } ?: "로그인")
                     }
+                    IconButton(showSettings, Modifier.testTag("settings")) {
+                        Icon(Icons.Outlined.Settings, "설정")
+                    }
                 },
             )
         },
@@ -135,6 +143,15 @@ fun FeedScreen(
                         icon = { Icon(item.look.icon, null) },
                         label = { Text(item.look.title, maxLines = 1) },
                     )
+                    if (item == Feed.HOME) {
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = showShorts,
+                            icon = { Icon(Icons.Outlined.AmpStories, null, Modifier.rotate(90f)) },
+                            label = { Text("쇼츠", maxLines = 1) },
+                            modifier = Modifier.testTag("shorts"),
+                        )
+                    }
                 }
             }
         },

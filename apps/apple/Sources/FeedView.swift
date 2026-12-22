@@ -2,14 +2,18 @@ import SwiftUI
 
 struct FeedView: View {
   let feed: Feed
+  /// Set where history and library share one tab.
+  var shelf: Binding<Feed>?
   @Environment(Model.self) private var model
   @State private var books: [Book]?
   @State private var genre: String?
   @State private var query = ""
   @State private var showsAccount = false
+  @State private var showsSettings = false
 
   private struct Request: Equatable {
     var version: Int
+    var feed: Feed
     var genre: String?
     var query: String
   }
@@ -22,6 +26,15 @@ struct FeedView: View {
             .font(.footnote)
             .foregroundStyle(Color.faint)
             .padding(.horizontal)
+        }
+        if let shelf {
+          Picker("서재", selection: shelf) {
+            Text(Feed.history.title).tag(Feed.history)
+            Text(Feed.library.title).tag(Feed.library)
+          }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+          .padding(.horizontal)
         }
         genres
         if feed == .following { followed }
@@ -38,7 +51,7 @@ struct FeedView: View {
       .padding(.vertical, 8)
     }
     .background(Color.paper)
-    .navigationTitle(feed == .home ? "글타래" : feed.title)
+    .navigationTitle(shelf != nil ? "서재" : feed == .home ? "글타래" : feed.title)
     #if os(iOS)
       .navigationBarTitleDisplayMode(feed == .home ? .inline : .automatic)
     #endif
@@ -58,9 +71,21 @@ struct FeedView: View {
         }
         .accessibilityIdentifier("account")
       }
+      ToolbarItem(placement: .primaryAction) {
+        #if os(macOS)
+          SettingsLink { Label("설정", systemImage: "gearshape") }
+            .accessibilityIdentifier("settings")
+        #else
+          Button("설정", systemImage: "gearshape") { showsSettings = true }
+            .accessibilityIdentifier("settings")
+        #endif
+      }
     }
     .sheet(isPresented: $showsAccount) { AccountView() }
-    .task(id: Request(version: model.version, genre: genre, query: query)) {
+    #if os(iOS)
+      .sheet(isPresented: $showsSettings) { SettingsSheet() }
+    #endif
+    .task(id: Request(version: model.version, feed: feed, genre: genre, query: query)) {
       let (feed, genre, query) = (feed, genre, query)
       let found = try? await model.work { $0.feed(feed: feed, genre: genre, query: query) }
       if !Task.isCancelled { books = found }
@@ -179,6 +204,12 @@ struct BookGrid: View {
 
 extension Model {
   func link(_ book: String) -> URL { URL(string: engine.bookLink(id: book))! }
+  func link(_ passage: Passage) -> URL {
+    let link = engine.passageLink(
+      id: passage.book.id, part: passage.part, paragraph: passage.paragraph)
+    return URL(string: link)!
+  }
+  var site: URL { URL(string: engine.siteLink())! }
 }
 
 struct AuthorView: View {

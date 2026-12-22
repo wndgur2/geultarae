@@ -48,7 +48,7 @@ final class Model {
   }
 
   func toggleSaved(_ book: Book) {
-    engine.setSaved(id: book.id, saved: !book.saved)
+    engine.setSaved(id: book.id, saved: !engine.isSaved(id: book.id))
     changed()
   }
 
@@ -67,6 +67,12 @@ struct Reading: Identifiable, Hashable {
   struct ID: Hashable, Codable {
     var book: String
     var list: [String]
+    /// Absent to continue at the last position.
+    var place: Place?
+  }
+  struct Place: Hashable, Codable {
+    var part: UInt32
+    var paragraph: UInt32
   }
   let id: ID
 }

@@ -7,16 +7,21 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +62,39 @@ class ReadingTest {
     }
 
     @Test
+    fun shortsOpenTheBookAtThePassage() {
+        screen.waitUntilAtLeastOneExists(hasTestTag("shorts"), 30_000)
+        screen.onNodeWithTag("shorts").performClick()
+        screen.waitUntilAtLeastOneExists(hasTestTag("passage-1"), 20_000)
+        capture("shorts")
+        screen.onRoot().performTouchInput { swipeUp() }
+        screen.waitUntil(10_000) { screen.onNodeWithTag("passage-1").isDisplayed() }
+        val words = screen.onNodeWithTag("passage-1").fetchSemanticsNode().config[SemanticsProperties.Text]
+            .joinToString("").letters().take(6)
+        capture("shorts-next")
+        screen.onNodeWithTag("read-1").performClick()
+        screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
+        assertTrue("$words is not in ${description("page")}", description("page").letters().contains(words))
+        capture("passage")
+
+        // Leaving the book returns to the same passage.
+        screen.onNodeWithContentDescription("목록으로 돌아가기").performClick()
+        screen.waitUntilAtLeastOneExists(hasTestTag("passage-1"), 10_000)
+        screen.onNodeWithTag("passage-1").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsChangeTheTheme() {
+        screen.onNodeWithTag("settings").performClick()
+        screen.onNodeWithTag("theme-DARK").performClick()
+        capture("settings-dark")
+        screen.onNodeWithTag("theme-DARK").assertIsSelected()
+        screen.onNodeWithTag("theme-LIGHT").performClick()
+        capture("settings")
+        screen.onNodeWithTag("theme-AUTOMATIC").performClick()
+    }
+
+    @Test
     fun accountFormNeedsInput() {
         screen.onNodeWithTag("account").performClick()
         screen.onNodeWithTag("name").assertIsDisplayed()
@@ -80,6 +118,8 @@ class ReadingTest {
     private fun description(tag: String): String =
         screen.onNodeWithTag(tag).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+
+    private fun String.letters() = filter { !it.isWhitespace() }
 
     private fun capture(name: String) {
         screen.waitForIdle()

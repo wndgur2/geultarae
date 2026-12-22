@@ -10,6 +10,7 @@ mod catalog;
 mod client;
 pub mod recommend;
 mod shelf;
+pub mod shorts;
 mod store;
 
 pub use catalog::{Listing, ORIGINALS};
@@ -17,6 +18,7 @@ use client::Client;
 use recommend::{Index, Past};
 use serde_json::{json, Value};
 use shelf::{Shelf, FINISHED};
+use shorts::Shorts;
 use std::{
     collections::HashSet,
     path::Path,
@@ -253,6 +255,32 @@ impl Engine {
             _ => {}
         }
         books.into_iter().map(|book| state.show(book)).collect()
+    }
+
+    pub fn book(&self, id: String) -> Option<Book> {
+        let state = lock(&self.state);
+        let book = state.all().find(|book| book.id == id)?;
+        Some(state.show(book))
+    }
+
+    /// Starts a feed of passages: personal picks first, then unread books.
+    pub fn shorts(self: Arc<Self>) -> Arc<Shorts> {
+        let (mut picks, mut rest) = (vec![], vec![]);
+        {
+            let state = &mut *lock(&self.state);
+            let ids: Vec<_> = state.picks().into_iter().map(|pick| pick.id).collect();
+            for book in state.all() {
+                if let Some(rank) = ids.iter().position(|id| *id == book.id) {
+                    picks.push((rank, book.clone()));
+                } else {
+                    let item = state.shelf.items.get(&book.id);
+                    rest.push((item.is_some_and(|item| item.pos.is_some()), book.clone()));
+                }
+            }
+        }
+        picks.sort_by_key(|(rank, _)| *rank);
+        let picks = picks.into_iter().map(|(_, book)| book).collect();
+        Arc::new(Shorts::new(self, picks, rest))
     }
 
     /// Authors the reader follows who have a public book.
@@ -533,6 +561,10 @@ impl Engine {
         Ok(())
     }
 
+    pub fn site_link(&self) -> String {
+        self.client.site.clone()
+    }
+
     pub fn terms_link(&self) -> String {
         format!("{}/terms.html", self.client.site)
     }
@@ -548,6 +580,10 @@ impl Engine {
     /// Opens the book on the web, or in the app where links are set up.
     pub fn book_link(&self, id: String) -> String {
         format!("{}/#read/{id}", self.client.site)
+    }
+
+    pub fn passage_link(&self, id: String, part: u32, paragraph: u32) -> String {
+        format!("{}/#shorts/{id}/{part}/{paragraph}", self.client.site)
     }
 
     pub fn author_link(&self, id: String) -> String {

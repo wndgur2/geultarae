@@ -3,6 +3,7 @@ use serde_json::Value;
 use std::process::Command;
 use yeobaek_engine::{
     recommend::{home, Index, Past},
+    shorts::passages,
     Listing, ORIGINALS,
 };
 
@@ -61,4 +62,17 @@ fn recommends_the_same_books_as_the_web() {
         assert_eq!(ours, web, "case {n}");
     }
     assert!(recommended > cases.len());
+}
+
+#[test]
+fn finds_the_same_passages_as_the_web() {
+    let sample: Value = serde_json::from_str(&node("tests/passages.mjs")).unwrap();
+    let mut found = 0;
+    for (n, case) in sample.as_array().unwrap().iter().enumerate() {
+        let web: Vec<(u32, String)> = serde_json::from_value(case["passages"].clone()).unwrap();
+        let ours = passages(case["text"].as_str().unwrap());
+        assert_eq!(ours, web, "case {n}");
+        found += ours.len();
+    }
+    assert!(found > 500, "{found}");
 }
