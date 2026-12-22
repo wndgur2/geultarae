@@ -56,6 +56,11 @@ struct MainView: View {
     .environment(\.openBook, OpenBook(action: open))
     #if os(iOS)
       .fullScreenCover(item: $reading, onDismiss: model.changed) { ReaderView(start: $0.id) }
+    #else
+      // Books have their own windows, and closing one leaves new progress to show.
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
+        model.changed()
+      }
     #endif
     .alert("알림", isPresented: .constant(model.notice != nil), presenting: model.notice) { _ in
       Button("확인") { model.notice = nil }
@@ -75,7 +80,6 @@ struct MainView: View {
   private func open(_ book: String, _ list: [String]) {
     let reading = Reading(id: .init(book: book, list: list))
     #if os(macOS)
-      NSLog("YBTRACE open")
       openWindow(id: "reader", value: reading.id)
     #else
       self.reading = reading
