@@ -67,7 +67,8 @@ export function feedItem(
   link.href = "#author/" + b.authorId;
   link.setAttribute("aria-label", b.author + " 작가 프로필");
   author.append(link, el("span", b.genre, "category"), duration);
-  if (views) {
+  // A small number says little about a book.
+  if (views >= 100) {
     const count = el("span", "조회 " + countOf(views), "views");
     count.title = "책을 연 독자 수 · 같은 독자는 하루에 한 번만 셉니다";
     author.append(count);

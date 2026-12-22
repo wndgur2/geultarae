@@ -168,29 +168,37 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 }
 
 #[test]
-fn opening_a_book_counts_one_view_a_day() {
+fn opening_a_book_counts_one_view_a_day_and_shows_from_a_hundred() {
     let server = Server::new("views");
     let id = publish(&server, "author");
+    let sql = |sql: String| {
+        let db = server.dir.join("server/yeobaek.sqlite3");
+        let output = Command::new("sqlite3").arg(db).arg(sql).output().unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    let stored = |id: &str| sql(format!("SELECT n FROM views WHERE book='{id}'"));
+    sql(format!("INSERT INTO views VALUES('{id}',98)"));
     let (phone, mac) = (server.device("phone"), server.device("mac"));
+    let views = |device: &Engine| device.book(id.clone()).unwrap().views;
     phone.refresh().unwrap();
-    let views = |device: &Engine, id: &str| device.book(id.into()).unwrap().views;
-    assert_eq!(views(&phone, &id), None);
-    for book in ["s0", &id] {
-        phone.clone().open(book.into()).unwrap();
-        wait("view counted", || views(&phone, book).is_some());
-        phone.clone().open(book.into()).unwrap();
-    }
+    phone.clone().open(id.clone()).unwrap();
+    wait("view counted", || stored(&id) == "99");
+    phone.clone().open("s0".into()).unwrap();
+    wait("view counted", || stored("s0") == "1");
+    phone.refresh().unwrap();
+    assert_eq!(views(&phone), None);
+
     mac.sign_up("reader".into(), password(), true).unwrap();
     mac.refresh().unwrap();
-    assert_eq!(views(&mac, &id).as_deref(), Some("1"));
     mac.clone().open(id.clone()).unwrap();
-    wait("view counted", || views(&mac, &id).as_deref() == Some("2"));
-    phone.refresh().unwrap();
-    assert_eq!(views(&phone, &id).as_deref(), Some("2"));
-    assert_eq!(views(&phone, "s0").as_deref(), Some("1"));
+    wait("view shown", || views(&mac).as_deref() == Some("100"));
+    phone.clone().open(id.clone()).unwrap();
+    wait("view shown", || views(&phone).as_deref() == Some("100"));
     // Counts from the last visit stay visible without a connection.
+    phone.refresh().unwrap();
     drop(phone);
-    assert_eq!(views(&server.device("phone"), &id).as_deref(), Some("2"));
+    assert_eq!(views(&server.device("phone")).as_deref(), Some("100"));
 }
 
 #[test]
