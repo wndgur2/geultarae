@@ -78,7 +78,7 @@ pub struct Book {
     /// From 0 to 1. Absent before the first page is turned.
     pub progress: Option<f64>,
     pub finished: bool,
-    /// How many readers opened it, such as 12 or 1.2만. Absent before the first.
+    /// How many readers opened it, such as 120 or 1.2만. Absent below 100.
     pub views: Option<String>,
     /// Why it is recommended.
     pub reason: Option<String>,
@@ -623,7 +623,11 @@ impl State {
                 .map(|(part, offset, _)| (part as f64 + offset) / book.count.max(1) as f64)
                 .filter(|progress| *progress > 0.0),
             finished: matches!(pos, Some((0, offset, FINISHED)) if offset == 0.0),
-            views: self.views.get(&book.id).map(|views| count(*views)),
+            views: self
+                .views
+                .get(&book.id)
+                .filter(|views| **views >= 100)
+                .map(|views| count(*views)),
             reason: None,
         }
     }
