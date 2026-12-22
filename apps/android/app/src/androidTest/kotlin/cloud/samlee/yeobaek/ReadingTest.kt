@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -40,10 +41,13 @@ class ReadingTest {
         val second = description("page")
 
         screen.onNodeWithContentDescription("목록으로 돌아가기").performClick()
+        // Suggestions may have moved the book out of sight on the first screen.
+        screen.onNodeWithText("읽은 기록").performClick()
         screen.waitUntil(10_000) {
             screen.onAllNodes(hasTestTag("book-s0")).fetchSemanticsNodes().isNotEmpty() &&
                 description("book-s0").contains("이어 읽기")
         }
+        capture("history")
         screen.onNodeWithTag("book-s0").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
         assertEquals(second, description("page"))
