@@ -64,6 +64,7 @@ jobs:
         working-directory: apps/android
         run: |
           ./gradlew --console=plain assembleDebug assembleDebugAndroidTest
+          ./gradlew --stop # leaves its memory to the emulator
       - name: Make room for the emulator's disk
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
@@ -83,7 +84,7 @@ jobs:
           profile: pixel_7
           working-directory: apps/android
           emulator-boot-timeout: 300
-          ram-size: 4096M
+          ram-size: 3072M
           script: ./test-in-emulator.sh
       - name: Show test results
         if: failure()
@@ -153,12 +154,6 @@ jobs:
           for device in iphone mac; do
             xcrun xcresulttool get test-results summary --path build/$device.xcresult || true
             xcrun xcresulttool export attachments --path build/$device.xcresult --output-path build/shots/$device || true
-          done
-      - name: Show screenshots (temporary)
-        if: always()
-        run: |
-          find apps/apple/build/shots -name '*.png' | while read -r f; do
-            sips -s format jpeg -s formatOptions 50 --resampleWidth $([[ $f == *mac* ]] && echo 900 || echo 420) "$f" --out /tmp/s.jpg >/dev/null && echo "SHOT $f" && base64 -b 2000 -i /tmp/s.jpg && echo SHOTEND
           done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
