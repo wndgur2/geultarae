@@ -61,6 +61,7 @@ class PublishingTest {
         screen.onNodeWithTag("title").performTextReplacement("고친 원고")
         screen.capture("edit")
         press("submit")
+        screen.waitUntilDoesNotExist(hasTestTag("title"), 20_000)
         wait("remove-고친 원고")
         press("remove-고친 원고")
         screen.capture("remove")
@@ -75,7 +76,14 @@ class PublishingTest {
     private fun wait(tag: String) = screen.waitUntilAtLeastOneExists(hasTestTag(tag), 30_000)
 
     private fun press(tag: String) {
-        screen.onNodeWithTag(tag).performScrollTo().performClick()
+        val node = screen.onNodeWithTag(tag)
+        // The keyboard may still be sliding in, and would take the click.
+        do {
+            val before = node.performScrollTo().fetchSemanticsNode().boundsInRoot
+            Thread.sleep(400)
+            val after = node.performScrollTo().fetchSemanticsNode().boundsInRoot
+        } while (before != after)
+        node.performClick()
     }
 
     companion object {
