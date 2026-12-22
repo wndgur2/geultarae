@@ -206,6 +206,17 @@ const { chromium } = require("playwright-core"),
       timeout: 4000,
     });
     assert.equal(await otherDevice.innerText("#subscribedAuthors a"), name);
+    assert.ok(
+      await otherDevice
+        .locator("#account span")
+        .evaluate(
+          (e) =>
+            (e.textContent = "gypq") &&
+            e.clientHeight > 0 &&
+            e.scrollHeight <= e.clientHeight,
+        ),
+      "account name clips descenders",
+    );
     await otherDevice.close();
     await btn("소개 수정");
     await fill("[name=bio]", "오늘도 한 문장.");
