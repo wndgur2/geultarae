@@ -354,6 +354,7 @@ const shorts = createShorts($("#shorts"), {
       dialog("대목 링크", el("code", url));
     }
   },
+  moved: (n) => ($("[data-step='-1']").disabled = !n),
   missing: () => note("링크의 대목을 찾지 못해 다른 대목을 보여 드려요."),
 });
 for (const btn of document.querySelectorAll("[data-step]"))

@@ -56,19 +56,20 @@ const { chromium } = require("playwright-core"),
         }
         // Every bundled passage has to fit, not only the ones shown now.
         const { passagesOf } = await import("/passages.js");
+        const { setPassage } = await import("/shorts.js");
         const slide = box.querySelector(".short"),
           quote = slide.querySelector("blockquote"),
-          shown = quote.textContent;
+          shown = quote.innerText;
         for (let i = 0; i < 9; i++) {
           const { default: text } = await import(`/books/s${i}.js`);
           for (const part of text.trim().split(/^# /m).slice(1))
             for (const x of passagesOf(part.slice(part.indexOf("\n") + 1))) {
-              quote.textContent = x.text;
+              setPassage(quote, x.text);
               if (slide.scrollHeight > slide.clientHeight + 1)
                 out.push(`s${i} does not fit: ${x.text}`);
             }
         }
-        quote.textContent = shown;
+        setPassage(quote, shown.replace(/\n+/g, "\n"));
         return out;
       });
       assert.deepEqual(problems, [], width + "x" + height);

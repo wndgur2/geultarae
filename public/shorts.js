@@ -1,6 +1,22 @@
 import { passagesOf, passageStream } from "./passages.js";
 import { coverOf, hueOf, sizeOf } from "./feed.js";
 
+// Page tints that match the bundled cover art, by tile.
+const tints = [140, 188, 222, 42, 22, 8, 85, 275, 205];
+
+// Short passages get larger type. Each line is a paragraph of the book.
+export function setPassage(quote, text) {
+  quote.dataset.length =
+    text.length <= 90 ? "short" : text.length <= 130 ? "medium" : "long";
+  quote.replaceChildren(
+    ...text.split("\n").map((line) => {
+      const p = document.createElement("p");
+      p.textContent = line;
+      return p;
+    }),
+  );
+}
+
 export function createShorts(box, deps) {
   const { el, icon, mark, load, order, read, share, inProgress } = deps;
   let next,
@@ -17,8 +33,9 @@ export function createShorts(box, deps) {
     const { book: b, text } = item;
     const node = el("section", "", "short");
     node.setAttribute("aria-label", b.title + "의 한 대목");
-    node.style.setProperty("--hue", hueOf(b));
-    const quote = el("blockquote", text);
+    node.style.setProperty("--hue", tints[b.tile] ?? hueOf(b));
+    const quote = el("blockquote", "");
+    setPassage(quote, text);
 
     const about = el("div", "", "shortAbout");
     const author = el("a", b.author, "name");
@@ -32,17 +49,15 @@ export function createShorts(box, deps) {
     );
     const book = el("div", "", "shortBook");
     book.append(el("strong", b.title), byline);
-    const save = el("button", "", "shortIcon shortSave");
+    const save = el("button", "", "shortSave");
     const link = el("button", "", "shortIcon");
-    link.innerHTML = icon("share") + "링크 복사";
+    link.innerHTML = icon("share");
     link.setAttribute("aria-label", "이 대목 링크 복사");
     link.onclick = () => share(item);
     const open = el("button", "", "ds-btn ds-btn--primary shortRead");
     open.onclick = () => read(item);
-    about.append(coverOf(b, el), book, open);
-    const actions = el("div", "", "shortActions");
-    actions.append(save, link);
-    node.append(quote, about, actions);
+    about.append(coverOf(b, el), book, link, open);
+    node.append(save, quote, about);
     const update = () => {
       mark(save, b);
       open.textContent = inProgress(b) ? "이어 읽기" : "읽기";
@@ -117,6 +132,7 @@ export function createShorts(box, deps) {
     current = 0;
     box.replaceChildren();
     box.scrollTop = 0;
+    deps.moved(0);
     const books = order();
     if (target) {
       const [bookId, part, at] = target.split("/");
@@ -155,6 +171,7 @@ export function createShorts(box, deps) {
     // Ignore scrolling caused by a size change. The observer restores it.
     if (!height || box.clientHeight !== height) return;
     current = Math.round(box.scrollTop / height);
+    deps.moved(current);
     settle();
     fill();
   };

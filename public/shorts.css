@@ -20,12 +20,15 @@
   outline-offset: -2px;
 }
 .short {
+  position: relative;
   height: 100%;
   width: min(100%, 480px);
   margin: auto;
-  padding: 28px 28px 24px;
-  border-radius: 20px;
-  background: light-dark(hsl(var(--hue) 36% 95%), hsl(var(--hue) 16% 13%));
+  padding: 72px 32px 24px;
+  border-radius: 24px;
+  --page: light-dark(hsl(var(--hue) 40% 94%), hsl(var(--hue) 24% 13%));
+  --quiet: light-dark(hsl(var(--hue) 20% 34%), hsl(var(--hue) 18% 74%));
+  background: var(--page);
   display: flex;
   flex-direction: column;
   scroll-snap-align: start;
@@ -33,17 +36,63 @@
 }
 .short blockquote {
   margin: auto 0;
-  font: 500 23px/1.8 var(--book-font);
+  font: 500 23px/1.75 var(--book-font);
   letter-spacing: -0.03em;
-  white-space: pre-line;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.short blockquote[data-length="medium"] {
+  font-size: 1.6rem;
+}
+.short blockquote[data-length="short"] {
+  font-size: 1.8rem;
+}
+.short blockquote p {
+  margin: 0;
+}
+.short blockquote p + p {
+  margin-top: 0.45em;
+}
+/* The bookmark from the logo hangs over the page. Saving pulls it down. */
+.shortSave {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  width: 48px;
+  height: 76px;
+}
+.shortSave svg {
+  display: none;
+}
+.shortSave::before {
+  content: "";
+  position: absolute;
+  inset: 0 11px auto;
+  height: 44px;
+  background: light-dark(hsl(var(--hue) 26% 80%), hsl(var(--hue) 18% 32%));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 10px), 0 100%);
+  transition:
+    height 0.25s cubic-bezier(0.3, 1.5, 0.6, 1),
+    background-color 0.2s;
+}
+.shortSave[aria-pressed="true"]::before {
+  height: 64px;
+  background: #f25b37;
+}
+@media (hover: hover) {
+  .shortSave:hover::before {
+    height: 52px;
+  }
+  .shortSave[aria-pressed="true"]:hover::before {
+    height: 64px;
+  }
 }
 .shortAbout {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 16px 0 10px;
+  padding-top: 20px;
 }
 .shortAbout .visual {
   width: 44px;
@@ -54,42 +103,56 @@
   min-width: 0;
 }
 .shortBook strong {
-  display: block;
-  font-size: 16px;
-  line-height: 1.4;
-  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.shortActions {
-  display: flex;
-  gap: 24px;
+.shortBook .byline {
+  color: var(--quiet);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.shortBook .duration {
+  overflow: hidden;
 }
 .shortIcon {
+  width: 44px;
   height: 44px;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ds-ink-2);
+  flex: none;
+  margin-right: -8px;
+  color: var(--quiet);
 }
 .shortIcon svg {
   width: 22px;
   height: 22px;
-}
-.shortSave::after {
-  content: "저장" / "";
-}
-.shortSave[aria-pressed="true"] {
-  color: var(--ds-accent);
-}
-.shortSave[aria-pressed="true"]::after {
-  content: "저장됨" / "";
 }
 .shortRead {
   flex: none;
   min-height: 44px;
   padding-inline: 18px;
   border-radius: 22px;
+}
+/* Passages settle in as their page arrives. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .short blockquote {
+      animation: shortArrive linear both;
+      animation-timeline: view();
+      animation-range: entry 30% entry 100%;
+    }
+  }
+}
+@keyframes shortArrive {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
 }
 .shortMessage {
   background: var(--ds-surface);
@@ -111,6 +174,20 @@
   border-radius: 50%;
   background: var(--ds-surface-2);
 }
+.shortsMove button:disabled {
+  opacity: 0.35;
+}
+@media (min-width: 801px) {
+  #shortsPage {
+    padding-block: 8px 24px;
+  }
+  /* Rounded pages need air between them while they move. */
+  #shorts {
+    border-radius: 24px;
+    width: 480px;
+    margin: auto;
+  }
+}
 @media (max-width: 800px) {
   .shortsView {
     --top: 0px;
@@ -122,17 +199,37 @@
   }
   .short {
     width: 100%;
-    padding: 24px max(22px, (100% - 560px) / 2) 14px;
+    padding: 64px max(24px, (100% - 560px) / 2) 18px;
     border-radius: 0;
   }
 }
 @media (max-width: 360px), (max-height: 690px) {
+  .short {
+    padding-top: 56px;
+  }
   .short blockquote {
     font-size: 19px;
-    line-height: 1.7;
+    line-height: 1.65;
+  }
+  .short blockquote[data-length="medium"] {
+    font-size: 21px;
+  }
+  .short blockquote[data-length="short"] {
+    font-size: 23px;
+  }
+}
+@media (max-width: 360px) {
+  .short {
+    padding-inline: 20px;
   }
   .shortAbout {
-    margin-block: 10px;
+    gap: 9px;
+  }
+  .shortBook .duration {
+    display: none;
+  }
+  .shortRead {
+    padding-inline: 14px;
   }
 }
 @media (max-width: 360px) and (max-height: 600px) {
