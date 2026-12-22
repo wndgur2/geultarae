@@ -59,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -146,7 +147,7 @@ fun FeedScreen(
                         NavigationBarItem(
                             selected = false,
                             onClick = showShorts,
-                            icon = { Icon(Icons.Outlined.AmpStories, null) },
+                            icon = { Icon(Icons.Outlined.AmpStories, null, Modifier.rotate(90f)) },
                             label = { Text("쇼츠", maxLines = 1) },
                             modifier = Modifier.testTag("shorts"),
                         )
