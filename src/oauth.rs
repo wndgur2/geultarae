@@ -10,6 +10,8 @@ use mcp::Reply;
 
 pub const SCOPE: &str = "publish";
 const HOUR: i64 = 3600;
+/// How long an unused connection lasts after its access token expires.
+pub const IDLE: i64 = 7776000;
 
 /// Tells an app where to sign in.
 pub fn challenge(site: &str) -> String {
@@ -276,8 +278,8 @@ fn token(c: &mut Db, v: &V, site: &str) -> Result<Reply> {
             let old = digest(get("refresh_token"));
             let renewed = t.execute(
                 "UPDATE grants SET access=?,refresh=?,previous=refresh,expires=unixepoch()+?
-                WHERE refresh=? AND client=?",
-                params![digest(&access), digest(&refresh), HOUR, old, client],
+                WHERE refresh=? AND client=? AND expires>unixepoch()-?",
+                params![digest(&access), digest(&refresh), HOUR, old, client, IDLE],
             )?;
             if renewed != 1 {
                 // A replaced token that comes back later may be stolen. Within a

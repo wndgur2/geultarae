@@ -324,6 +324,10 @@ assert.equal((await act("search_books", {}, old.access_token)).status, 401);
 
 // Writing
 const draftOf = (text) => text.match(/draft: (\w+)/)[1];
+const headed = await done("save_draft", {
+  text: "# 서문\n소개\n# 본문\n내용",
+});
+assert.match(headed, /- 서문 .*\n- 본문 /);
 const saved = await done("save_draft", { text: "# 1장\n첫 문단" });
 const draft = draftOf(saved);
 const longer = await done("save_draft", {

@@ -93,7 +93,11 @@ fn stats(c: &Db) -> Result<V> {
     Ok(json!({"retained":retained,"active":active,"users":users,"books":books}))
 }
 fn cleanup(c: &Db) -> rusqlite::Result<()> {
-    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM codes WHERE expires<unixepoch(); DELETE FROM grants WHERE expires<unixepoch()-7776000; DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
+    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM codes WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
+    c.execute(
+        "DELETE FROM grants WHERE expires<unixepoch()-?",
+        [oauth::IDLE],
+    )?;
     Ok(())
 }
 /// Without the TLS proxy, only this machine may call the server.
