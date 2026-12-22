@@ -449,11 +449,12 @@ impl Library<'_> {
                 .ok_or("본문을 불러오지 못했어요.")?;
             format!("{title}\n\n{body}")
         } else {
-            self.db.query_row(
+            let body: String = self.db.query_row(
                 "SELECT body FROM parts JOIN books ON id=book WHERE visible AND book=? AND n=?",
                 params![text(&b, "id"), part as i64 - 1],
                 |r| r.get(0),
-            )?
+            )?;
+            pictures::described(&body)
         };
         let next = if part < count {
             format!("다음: part {}", part + 1)

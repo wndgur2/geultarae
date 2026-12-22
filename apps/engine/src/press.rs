@@ -16,6 +16,8 @@ pub struct Draft {
     pub chapters: Vec<String>,
     /// The first words of the text.
     pub preview: String,
+    /// What became of the pictures in it, in words for the author.
+    pub notice: Option<String>,
 }
 
 /// What an author says about a book, and can change later.
@@ -142,6 +144,7 @@ impl Engine {
             title: title.chars().take(100).collect(),
             chapters: rows(&reply["toc"], text),
             preview: text(&reply["preview"]),
+            notice: Some(text(&reply["notice"])).filter(|notice| !notice.is_empty()),
         })
     }
 

@@ -189,6 +189,20 @@ article h2 {
 article p {
   margin: 0 0 1em;
 }
+article figure {
+  margin: 0 0 1em;
+  break-inside: avoid;
+  line-height: 0;
+}
+/* Fits both the column and the page. layout() in app.js sets its height. */
+article img {
+  display: block;
+  height: auto;
+  max-width: min(100%, var(--page) * var(--ratio));
+  margin: auto;
+  border-radius: 4px;
+  background: var(--ds-border);
+}
 #reader {
   color: var(--ds-ink);
   margin: auto;

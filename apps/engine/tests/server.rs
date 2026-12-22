@@ -1,5 +1,6 @@
 //! Runs the engine against the real server, which must be built first:
 //! `cargo build --release` in the repository root.
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -10,8 +11,9 @@ use std::{
     time::{Duration, Instant},
 };
 use yeobaek_engine::{
+    pictures::Paragraph,
     press::{Decision, Details},
-    Engine, EngineError, Feed,
+    Engine, EngineError, Feed, Part,
 };
 
 /// Accounts exist only on the server that each test starts.
@@ -114,6 +116,14 @@ fn publish(server: &Server, name: &str) -> String {
     id.as_str().unwrap().into()
 }
 
+/// The paragraphs of a part. Pictures are empty.
+fn words(part: &Part) -> Vec<String> {
+    let text = |paragraph: &Paragraph| match paragraph {
+        Paragraph::Words { text } => text.clone(),
+        Paragraph::Picture { .. } => String::new(),
+    };
+    part.paragraphs.iter().map(text).collect()
+}
 fn position(engine: &Arc<Engine>, id: &str) -> Position {
     let volume = engine.clone().open(id.into()).unwrap();
     Some((volume.part, volume.offset))
@@ -154,7 +164,7 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
     phone.clone().open(id.clone()).unwrap();
     let part = phone.part(id.clone(), last).unwrap();
     assert_eq!(part.title.as_deref(), Some("둘"));
-    assert_eq!(part.paragraphs, ["끝"]);
+    assert_eq!(words(&part), ["끝"]);
     let first = phone.part(id.clone(), 0).unwrap();
     assert_eq!(first.introduction.as_deref(), Some("설명"));
     let new = server.device("new");
@@ -349,6 +359,56 @@ fn authors_publish_and_manage_their_books() {
 }
 
 #[test]
+fn pictures_stay_in_the_text_and_open_offline() {
+    let mut server = Server::new("pictures");
+    let phone = server.device("phone");
+    phone.sign_up("author".into(), password(), true).unwrap();
+    let cover = STANDARD.encode(include_bytes!("cover.jpg"));
+    let text = format!("앞\n![등대 하나](data:image/jpeg;base64,{cover})\n뒤\n![](없음.png)");
+    let draft = phone
+        .import_manuscript("a.md".into(), text.into_bytes())
+        .unwrap();
+    assert_eq!(draft.preview, "앞\n뒤\n");
+    assert_eq!(
+        draft.notice.as_deref(),
+        Some("그림 1개를 넣었어요. 그림 1개는 넣지 못했어요.")
+    );
+    let details = Details {
+        title: "그림책".into(),
+        author: "봄".into(),
+        genre: "에세이".into(),
+        description: String::new(),
+    };
+    let id = draft.id;
+    phone
+        .publish(id.clone(), details, None, true, true)
+        .unwrap();
+    phone.clone().open(id.clone()).unwrap();
+    let copy = server.dir.join(format!("phone/books/{id}/0.jpg"));
+    wait("picture kept", || copy.exists());
+    server.stop();
+    let part = phone.part(id.clone(), 0).unwrap();
+    assert_eq!(words(&part), ["앞", "", "뒤"]);
+    let Paragraph::Picture {
+        number,
+        width,
+        height,
+        description,
+    } = &part.paragraphs[1]
+    else {
+        panic!("{part:?}");
+    };
+    assert_eq!(
+        (*width, *height, description.as_str()),
+        (600, 870, "등대 하나")
+    );
+    let picture = phone.picture(id.clone(), *number).unwrap();
+    assert!(picture.starts_with(&[0xff, 0xd8]));
+    assert!(phone.picture(id, 9).is_err());
+    assert!(phone.picture("../x".into(), 0).is_err());
+}
+
+#[test]
 fn reports_are_moderated_and_appealed() {
     let server = Server::new("moderation");
     let id = publish(&server, "author");
@@ -431,8 +491,8 @@ fn shorts_mix_books_without_repeating_or_keeping_them() {
         let part = phone.part(book.id.clone(), passage.part).unwrap();
         let first = passage.text.split('\n').next().unwrap();
         // A passage can join paragraphs, or stop inside a long one.
-        let paragraph = part.paragraphs[passage.paragraph as usize].trim();
-        assert!(first.starts_with(paragraph) || paragraph.starts_with(first));
+        let paragraph = words(&part)[passage.paragraph as usize].trim().to_owned();
+        assert!(first.starts_with(&paragraph) || paragraph.starts_with(first));
     }
 
     // Built-in books carry on without a connection, and don't tell endings.
@@ -480,7 +540,7 @@ fn built_in_books_need_no_connection() {
         let volume = engine.clone().open(book.id.clone()).unwrap();
         assert_eq!((volume.count, volume.chapters.len()), (10, 10));
         let text: String = (0..10)
-            .flat_map(|part| engine.part(book.id.clone(), part).unwrap().paragraphs)
+            .flat_map(|part| words(&engine.part(book.id.clone(), part).unwrap()))
             .collect();
         assert!(text.starts_with(&book.intro));
         assert_eq!((text.chars().count() as u32).div_ceil(500), book.minutes);

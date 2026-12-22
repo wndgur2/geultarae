@@ -3,8 +3,14 @@ import XCTest
 /// Publishes, changes and removes a book on the server that
 /// `apps/test-server.sh` starts.
 final class PublishingTests: AppTests {
+  private static let picture =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABQAQMAAADoVSPKAAAABlBMVEUcXXgUMjxmS9t8AAAAx0lEQVR4nO2RsW0EMAwDz4SLdHaRAYxMomzmDTJi1nATMAX9xdfpglcjEwIPlAyvetVfa6e9gQBaRb9frRX9cXWf0Z/XPk66d+azA9Co6CUAxIquBkDncuwNMHwQ0KAAJh0BggWwEAI6MRbhDPsE4y1gQg+GErB4YJKkMutcjm1vGLaPMqMy67orr2SQ4mMmY2MzbPsEY1WY/WbTSvYkB83s1oKBE5/3iL/HR+U2Unys/IHa9c26t/uK/6Th7zx+0pp5KvG/9C88T1KeRUjCpwAAAABJRU5ErkJggg=="
+
   override var environment: [String: String] {
-    ["YB_SITE": "http://127.0.0.1:4173", "YB_MANUSCRIPT": "# 하나\n첫 문장입니다.\n# 둘\n끝."]
+    [
+      "YB_SITE": "http://127.0.0.1:4173",
+      "YB_MANUSCRIPT": "# 하나\n첫 문장입니다.\n![등대](\(Self.picture))\n# 둘\n끝.",
+    ]
   }
 
   func testPublishesAndManagesABook() {
@@ -29,6 +35,14 @@ final class PublishingTests: AppTests {
     capture("publish-ready")
     press(reveal("submit"))
     wait(for: [expectation { !self.element("manuscript").exists }], timeout: 20)
+
+    let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '원고, '")).firstMatch
+    XCTAssertTrue(book.waitForExistence(timeout: 20), app.debugDescription)
+    press(book)
+    let shown = element("picture-0").waitForExistence(timeout: 20)
+    capture("picture")
+    XCTAssertTrue(shown, app.debugDescription)
+    closeReader()
 
     press(app.buttons["account"].firstMatch)
     let own = ownBook(containing: "원고")

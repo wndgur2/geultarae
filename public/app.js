@@ -1,5 +1,5 @@
 import { buildIndex, rank, homeFeed } from "./recommend.js";
-import { shuffle } from "./passages.js";
+import { pictureOf, shuffle } from "./passages.js";
 import { createShorts } from "./shorts.js";
 import { feedItem, view, pages as headings, intro } from "./feed.js";
 import { originals } from "./originals.js";
@@ -649,6 +649,7 @@ function setQuiet(on) {
     if (!node.matches(".paper")) node.inert = on;
 }
 function layout(f = 0, anchor) {
+  article.style.setProperty("--page", article.clientHeight + "px");
   const rect = article.getBoundingClientRect();
   stride =
     (rect.width + parseFloat(getComputedStyle(article).columnGap)) / columns;
@@ -728,6 +729,18 @@ function fetchPart(b, n) {
     return r.text();
   });
 }
+// Its size is known before it arrives, so pages don't move while reading.
+function figure(b, { n, width, height, alt }) {
+  const img = Object.assign(new Image(width, height), {
+    alt,
+    draggable: false,
+    src: `/data/${b.id}/${n}.jpg`,
+  });
+  img.style.setProperty("--ratio", width / height);
+  const box = el("figure");
+  box.append(img);
+  return box;
+}
 async function loadPart(n, f = 0, paragraph) {
   const id = ++token,
     b = current;
@@ -745,9 +758,13 @@ async function loadPart(n, f = 0, paragraph) {
     if (n === 0 && b.description)
       article.append(el("p", b.description, "intro"));
     if (start === n) article.append(el("h2", name));
-    for (const l of txt.split("\n")) if (l) article.append(el("p", l));
-    const text =
-      article.querySelectorAll("p:not(.intro)")[paragraph]?.firstChild;
+    for (const l of txt.split("\n")) {
+      if (!l) continue;
+      const picture = pictureOf(l);
+      article.append(picture ? figure(b, picture) : el("p", l));
+    }
+    const text = article.querySelectorAll("p:not(.intro), figure")[paragraph]
+      ?.firstChild;
     let anchor;
     if (text) {
       anchor = document.createRange();
@@ -914,7 +931,7 @@ async function upload(file) {
     );
     if (n !== seq) return;
     draft = d;
-    status.textContent = file.name;
+    status.textContent = [file.name, d.notice].filter(Boolean).join(" · ");
     form.elements.title.value = file.name.replace(/\.[^.]+$/, "");
     drop.querySelector("strong").textContent = "원고 교체";
     $("#preview").textContent = d.toc.join("\n") + "\n\n" + d.preview;

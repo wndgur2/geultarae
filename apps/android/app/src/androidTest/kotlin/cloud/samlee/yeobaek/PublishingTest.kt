@@ -1,10 +1,16 @@
 package cloud.samlee.yeobaek
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -31,6 +37,7 @@ class PublishingTest {
         press("manuscript")
         wait("author")
         screen.onNodeWithTag("author").performScrollTo().performTextInput("시험 작가")
+        screen.onNodeWithTag("notice").assertTextEquals("그림 1개를 넣었어요.")
         screen.capture("publish")
         screen.onNodeWithTag("submit").assertIsNotEnabled()
         press("이 원고와 표지를 무료로 공개할 권리가 있습니다.")
@@ -38,6 +45,14 @@ class PublishingTest {
         screen.capture("publish-ready")
         press("submit")
         screen.waitUntilDoesNotExist(hasTestTag("title"), 20_000)
+
+        val book = hasContentDescription("원고, 시험 작가", substring = true)
+        screen.waitUntilAtLeastOneExists(book, 20_000)
+        screen.onAllNodes(book).onFirst().performClick()
+        wait("picture-0")
+        screen.onNodeWithTag("picture-0").assertIsDisplayed().assertContentDescriptionEquals("등대")
+        screen.capture("picture")
+        screen.onNodeWithContentDescription("목록으로 돌아가기").performClick()
 
         screen.onNodeWithTag("account").performClick()
         wait("edit-원고")
@@ -66,6 +81,8 @@ class PublishingTest {
     companion object {
         @BeforeClass
         @JvmStatic
-        fun connect() = startWith("http://127.0.0.1:4173", "# 하나\n첫 문장입니다.\n# 둘\n끝.")
+        fun connect() = startWith("http://127.0.0.1:4173", "# 하나\n첫 문장입니다.\n![등대]($PICTURE)\n# 둘\n끝.")
+
+        private const val PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABQAQMAAADoVSPKAAAABlBMVEUcXXgUMjxmS9t8AAAAx0lEQVR4nO2RsW0EMAwDz4SLdHaRAYxMomzmDTJi1nATMAX9xdfpglcjEwIPlAyvetVfa6e9gQBaRb9frRX9cXWf0Z/XPk66d+azA9Co6CUAxIquBkDncuwNMHwQ0KAAJh0BggWwEAI6MRbhDPsE4y1gQg+GErB4YJKkMutcjm1vGLaPMqMy67orr2SQ4mMmY2MzbPsEY1WY/WbTSvYkB83s1oKBE5/3iL/HR+U2Unys/IHa9c26t/uK/6Th7zx+0pp5KvG/9C88T1KeRUjCpwAAAABJRU5ErkJggg=="
     }
 }

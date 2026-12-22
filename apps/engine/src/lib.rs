@@ -8,6 +8,7 @@
 //! thread. The others answer from memory.
 mod catalog;
 mod client;
+pub mod pictures;
 pub mod press;
 pub mod recommend;
 mod shelf;
@@ -16,6 +17,7 @@ mod store;
 
 pub use catalog::{Listing, ORIGINALS};
 use client::Client;
+use pictures::{paragraph, Paragraph};
 use recommend::{Index, Past};
 use serde_json::{json, Value};
 use shelf::{Shelf, FINISHED};
@@ -117,7 +119,7 @@ pub struct Part {
     pub title: Option<String>,
     /// The author's introduction, before the first part.
     pub introduction: Option<String>,
-    pub paragraphs: Vec<String>,
+    pub paragraphs: Vec<Paragraph>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -391,7 +393,7 @@ impl Engine {
         let lines = |text: &str| {
             text.lines()
                 .filter(|line| !line.is_empty())
-                .map(String::from)
+                .map(paragraph)
                 .collect()
         };
         if let Some(chapters) = catalog::manuscript(&id) {
@@ -764,13 +766,18 @@ impl Engine {
         if !is_book_id(id) {
             return Err(EngineError::Missing);
         }
-        let file = format!("books/{id}/{part}.txt");
-        if let Some(text) = self.store.read(&file) {
-            return Ok(text);
+        self.published(id, &format!("{part}.txt"))
+    }
+
+    /// A file of a book, kept after the first time.
+    fn published(&self, id: &str, name: &str) -> Result<Vec<u8>> {
+        let file = format!("books/{id}/{name}");
+        if let Some(data) = self.store.read(&file) {
+            return Ok(data);
         }
-        let text = self.client.get(&format!("/data/{id}/{part}.txt"))?;
-        self.store.write(&file, &text);
-        Ok(text)
+        let data = self.client.get(&format!("/data/{id}/{name}"))?;
+        self.store.write(&file, &data);
+        Ok(data)
     }
 
     fn keep(self: &Arc<Self>, id: &str, count: u32) {
@@ -780,10 +787,16 @@ impl Engine {
         let (engine, id) = (self.clone(), id.to_owned());
         std::thread::spawn(move || {
             for part in 0..count {
-                if !engine.store.has(&format!("books/{id}/{part}.txt"))
-                    && engine.text(&id, part).is_err()
-                {
+                let Ok(text) = engine.text(&id, part) else {
                     break;
+                };
+                for line in String::from_utf8_lossy(&text).lines() {
+                    if let Paragraph::Picture { number, .. } = paragraph(line) {
+                        // A later visit tries again, and the text matters more.
+                        if !engine.store.has(&format!("books/{id}/{number}.jpg")) {
+                            let _ = engine.published(&id, &format!("{number}.jpg"));
+                        }
+                    }
                 }
             }
             engine.store.prune("books", 100);

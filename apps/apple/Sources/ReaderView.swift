@@ -72,9 +72,9 @@ struct ReaderView: View {
   private var text: some View {
     GeometryReader { proxy in
       HStack(spacing: gap) {
-        if let pages {
+        if let pages, let volume {
           ForEach(page..<page + columns, id: \.self) { n in
-            PageView(pages: pages, page: n)
+            PageView(book: volume.id, pages: pages, page: n)
               .frame(width: pages.size.width, height: pages.size.height)
           }
         }
@@ -327,6 +327,7 @@ extension View {
 }
 
 private struct PageView: View {
+  let book: String
   let pages: Pages
   let page: Int
 
@@ -339,8 +340,45 @@ private struct PageView: View {
       .accessibilityElement()
       .accessibilityLabel(pages.string(page))
       .accessibilityIdentifier("page")
+      .overlay(alignment: .topLeading) {
+        ForEach(pages.pictures[page]) { picture in
+          PictureView(book: book, picture: picture)
+            .frame(width: picture.place.width, height: picture.place.height)
+            .offset(x: picture.place.minX, y: picture.place.minY)
+        }
+      }
     } else {
       Color.clear
+    }
+  }
+}
+
+/// A picture in the text. Its place is kept until it arrives.
+private struct PictureView: View {
+  let book: String
+  let picture: Pages.Picture
+  @Environment(Model.self) private var model
+  @State private var image: CGImage?
+
+  private struct Request: Equatable {
+    var book: String
+    var picture: UInt32
+  }
+
+  var body: some View {
+    ZStack {
+      Color.chip
+      if let image {
+        Image(image, scale: 1, label: Text(picture.description.isEmpty ? "그림" : picture.description))
+          .resizable()
+          .accessibilityIdentifier("picture-\(picture.number)")
+      }
+    }
+    .clipShape(.rect(cornerRadius: 4))
+    .allowsHitTesting(false)
+    .task(id: Request(book: book, picture: picture.number)) {
+      let (book, number) = (book, picture.number)
+      image = try? await model.work { Artwork.decode(try $0.picture(id: book, number: number)) }
     }
   }
 }

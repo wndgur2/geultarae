@@ -81,6 +81,7 @@ struct EditorView: View {
       }
       if let failure { Text(failure).foregroundStyle(.red) }
       if let draft {
+        if let notice = draft.notice { Text(notice).accessibilityIdentifier("notice") }
         DisclosureGroup("자동 목차와 본문 미리보기") {
           Text(draft.chapters.joined(separator: "\n"))
           Text(draft.preview).foregroundStyle(Color.faint)

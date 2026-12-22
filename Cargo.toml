@@ -13,7 +13,7 @@ argon2="0.5"
 sha2="0.10"
 zip={version="4",default-features=false,features=["deflate"]}
 quick-xml="0.41"
-image={version="0.25",default-features=false,features=["jpeg"]}
+image={version="0.25",default-features=false,features=["jpeg","png","gif","webp","bmp","pnm"]}
 # Unreleased fix for connections that never get a worker. See vendor/README.md.
 [patch.crates-io]
 tiny_http={path="vendor/tiny_http"}
