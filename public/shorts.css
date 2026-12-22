@@ -1,0 +1,156 @@
+.shortsView {
+  --tabs: 0px;
+}
+.shortsView main {
+  padding: 0;
+}
+.shortsView footer {
+  display: none;
+}
+#shortsPage {
+  position: relative;
+  height: calc(100dvh - var(--top) - var(--tabs));
+}
+#shorts {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline-offset: -2px;
+}
+.short {
+  height: 100%;
+  width: min(100%, 480px);
+  margin: auto;
+  padding: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* The picture takes whatever height the passage leaves. */
+.shortArt {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: var(--ds-accent-soft);
+  border-radius: 20px 20px 0 0;
+}
+.shortScene {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, 178cqh);
+  aspect-ratio: 16/9;
+  transform: translate(-50%, -50%) scale(1.03);
+  background-image: url(art/feed.webp);
+  background-size: 300% 300%;
+}
+.shortArt .visual {
+  height: 84cqh;
+  max-width: 80cqw;
+}
+.shortBody {
+  background: var(--ds-surface);
+  border-radius: 0 0 20px 20px;
+  padding: 28px 24px 20px;
+}
+.short blockquote {
+  margin: 0;
+  font: 500 20px/1.75 var(--book-font);
+  letter-spacing: -0.03em;
+  white-space: pre-line;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.shortAbout {
+  display: flex;
+  align-items: center;
+  margin: 22px -10px 12px 0;
+}
+.shortBook {
+  flex: 1;
+  min-width: 0;
+}
+.shortBook strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shortIcon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--ds-ink-2);
+}
+.shortIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.shortIcon[aria-pressed="true"] {
+  color: var(--ds-accent);
+}
+.shortRead {
+  width: 100%;
+  min-height: 46px;
+}
+.shortMessage {
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.shortsMove {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 264px);
+  transform: translateY(-50%);
+  display: grid;
+  gap: 12px;
+}
+.shortsMove button {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ds-surface-2);
+}
+@media (max-width: 800px) {
+  .shortsView {
+    --top: 0px;
+    --tabs: calc(65px + env(safe-area-inset-bottom));
+  }
+  .shortsView header,
+  .shortsMove {
+    display: none;
+  }
+  .short {
+    width: 100%;
+    padding: 0;
+    background: var(--ds-surface);
+  }
+  .shortArt,
+  .shortBody {
+    border-radius: 0;
+  }
+  .shortBody {
+    width: min(100%, 560px);
+    margin: auto;
+    padding: 22px 20px 14px;
+  }
+}
+@media (max-width: 360px), (max-height: 640px) {
+  .short blockquote {
+    font-size: 17px;
+    line-height: 1.65;
+  }
+  .shortAbout {
+    margin-block: 10px 6px;
+  }
+}
