@@ -26,6 +26,8 @@ impl From<rusqlite::Error> for Failure {
         Self(500, "저장소 오류입니다. 다시 시도해 주세요.".into())
     }
 }
+/// Effective date of public/terms.html. Change both together.
+const TERMS: &str = "2026-12-22";
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -140,9 +142,18 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
             ),
             "mine" if !user.is_empty() => list(
                 &c,
-                "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id)
+                "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id,
+                    '$.hidden',n.reason,'$.hiddenAt',n.created,'$.appealed',n.appealed)
                 FROM books JOIN authors a ON a.user=books.user AND a.pen=json_extract(meta,'$.author')
-                WHERE books.user=? ORDER BY created DESC",
+                LEFT JOIN notices n ON n.book=books.id AND NOT visible
+                WHERE books.user=? ORDER BY books.created DESC",
+                [&user],
+            ),
+            "reports" if !user.is_empty() => list(
+                &c,
+                "SELECT json_object('title',json_extract(meta,'$.title'),'created',r.created,
+                    'closed',closed,'visible',visible)
+                FROM reports r JOIN books b ON b.id=book WHERE r.user=? ORDER BY r.created DESC",
                 [&user],
             ),
             _ if key.starts_with("authors/") => {
@@ -158,11 +169,14 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
             "admin" if admin => {
                 let reports = list(
                     &c,
-                    "SELECT json_object('id',r.id,'book',book,'title',json_extract(meta,'$.title'),
-                    'reason',reason,'visible',visible) FROM reports r JOIN books b ON b.id=book
+                    "SELECT json_object('id',r.id,'book',b.id,'title',json_extract(meta,'$.title'),
+                    'reason',r.reason,'created',r.created,'visible',visible,
+                    'appeal',n.appeal,'appealed',n.appealed)
+                    FROM reports r JOIN books b ON b.id=r.book LEFT JOIN notices n ON n.book=b.id
                     WHERE NOT closed OR NOT visible
                     UNION ALL SELECT json_object('book',b.id,'title',json_extract(b.meta,'$.title'),
-                    'reason','신고자 탈퇴','visible',0) FROM books b WHERE NOT b.visible
+                    'reason','신고자 탈퇴','visible',0,'appeal',n.appeal,'appealed',n.appealed)
+                    FROM books b LEFT JOIN notices n ON n.book=b.id WHERE NOT b.visible
                     AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.book=b.id)",
                     [],
                 )?;
@@ -209,6 +223,16 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
     }
     press::action(&mut c, key, &v, &user, admin)
+}
+fn contact() -> String {
+    let contact = env::var("YB_CONTACT").unwrap_or_default();
+    if contact.trim().is_empty() {
+        return "문의처를 준비하고 있습니다. 그동안 독서 화면의 신고를 이용해 주세요.".into();
+    }
+    contact
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 type Asset = (&'static str, Vec<u8>);
 fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
@@ -269,7 +293,12 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
         "svg" => "image/svg+xml",
         _ => return Err(missing()),
     };
-    Ok((mime, fs::read(root.join(path)).map_err(|_| missing())?))
+    let data = fs::read(root.join(path)).map_err(|_| missing())?;
+    if path.ends_with(".html") {
+        let page = String::from_utf8(data).map_err(|_| missing())?;
+        return Ok((mime, page.replace("{{contact}}", &contact()).into_bytes()));
+    }
+    Ok((mime, data))
 }
 fn handle(mut r: Request, root: &std::path::Path) {
     let url = r.url().split('?').next().unwrap().to_owned();

@@ -39,4 +39,11 @@ CREATE INDEX IF NOT EXISTS subscribed_author ON subscriptions(author);
 CREATE TRIGGER IF NOT EXISTS remove_subscriptions AFTER DELETE ON authors BEGIN
     DELETE FROM subscriptions WHERE author=OLD.id;
 END;
+-- What an account agreed to: 'signup' or the id of a published book.
+CREATE TABLE IF NOT EXISTS consents(user TEXT NOT NULL REFERENCES users ON DELETE CASCADE,what TEXT NOT NULL,terms TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user,what)) WITHOUT ROWID;
+CREATE TRIGGER IF NOT EXISTS remove_consent AFTER DELETE ON books BEGIN
+    DELETE FROM consents WHERE user=OLD.user AND what=OLD.id;
+END;
+-- Why a book is hidden, and the author's request to publish it again.
+CREATE TABLE IF NOT EXISTS notices(book TEXT PRIMARY KEY REFERENCES books ON DELETE CASCADE,reason TEXT NOT NULL,created INTEGER NOT NULL,appeal TEXT,appealed INTEGER);
 PRAGMA user_version=3;

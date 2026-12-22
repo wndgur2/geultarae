@@ -233,7 +233,7 @@ async function renderProfile() {
         "  /  출간작 " +
         works.length +
         "권" +
-        (tile !== undefined ? "  /  글타래 가상 작가" : ""),
+        (tile !== undefined ? "  /  AI 창작 · 가상 작가" : ""),
       "authorMeta",
     ),
   );
@@ -971,6 +971,7 @@ form.onsubmit = async (e) => {
       id: editing?.id || draft.id,
       cover: picture,
       rights: $("#rights").checked,
+      license: $("#license").checked,
     };
     for (const k of ["title", "genre", "author", "description"])
       v[k] = form.elements[k].value;
@@ -1023,6 +1024,12 @@ function flush() {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) flush();
 });
+function askRights(on) {
+  for (const box of [$("#rights"), $("#license")]) {
+    box.required = on;
+    box.parentElement.hidden = !on;
+  }
+}
 function resetEditor() {
   editing = null;
   seq++;
@@ -1038,8 +1045,7 @@ function resetEditor() {
   $("#editor h2").textContent = "글 올리기";
   $("fieldset button").textContent = "무료로 출판하기";
   $("details").hidden = false;
-  $("#rights").required = true;
-  $(".rights").hidden = false;
+  askRights(true);
 }
 const panel = $("#panel"),
   content = $("#panelBody");
@@ -1113,12 +1119,40 @@ function submitForm(label, fn, danger = false) {
   };
   return f;
 }
+// A new tab keeps what was typed in the form.
+function docLink(text, href) {
+  const a = el("a", text);
+  a.href = href;
+  a.target = "_blank";
+  return a;
+}
+const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("ko");
+function appeal(b) {
+  const f = submitForm("다시 공개 요청", async (data) => {
+    await api("appeal", { ...data, id: b.id });
+    await account();
+    note("요청을 접수했어요.");
+  });
+  f.prepend(
+    input("reason", "이 글을 공개할 권리가 있는 이유 · 500자 이내", "textarea"),
+  );
+  dialog(
+    "《" + b.title + "》 다시 공개 요청",
+    el(
+      "p",
+      "등록증이나 계약서 같은 자료는 문의처로 보내 주세요. 처리 순서와 기한은 안내에서 볼 수 있어요.",
+    ),
+    docLink("권리 침해 신고와 이의 제기 안내", "/copyright.html#appeal"),
+    f,
+    button("취소", account),
+  );
+}
 function auth(mode = "login", publish = false) {
   const login = mode === "login",
     signup = mode === "signup",
     title = login ? "로그인" : signup ? "회원가입" : "비밀번호 재설정";
   const f = submitForm(title, async (data) => {
-    const result = await api(mode, data);
+    const result = await api(mode, signup ? { ...data, agreed: true } : data);
     await identify();
     const done = () => {
       panel.close();
@@ -1158,18 +1192,26 @@ function auth(mode = "login", publish = false) {
     ),
   );
   if (signup) {
-    const consent = el("label", "", "rights"),
-      box = el("input", "");
-    box.type = "checkbox";
-    box.required = true;
-    consent.append(box, " 이용 안내와 개인정보 처리 내용을 확인했어요.");
+    const consent = (...text) => {
+      const label = el("label", "", "rights"),
+        box = el("input", "");
+      box.type = "checkbox";
+      box.required = true;
+      const line = el("span", "");
+      line.append(...text);
+      label.append(box, line);
+      return label;
+    };
+    const privacy = el("p", "");
+    privacy.append(
+      "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. ",
+      docLink("개인정보 처리방침", "/privacy.html"),
+      "에서 자세히 볼 수 있어요.",
+    );
     f.lastChild.before(
-      button(
-        "이용 안내 및 개인정보",
-        () => policy(() => auth(mode, publish)),
-        "ghost",
-      ),
-      consent,
+      consent("만 14세 이상이에요."),
+      consent(docLink("이용약관", "/terms.html"), "에 동의해요."),
+      privacy,
     );
   }
   dialog(
@@ -1241,7 +1283,7 @@ function deleteAccount() {
 }
 async function account() {
   if (!me.name) return auth();
-  const mine = await api("mine");
+  const [mine, reports] = await Promise.all([api("mine"), api("reports")]);
   const nodes = mine.map((b) => {
     const card = el("section", "", "manage"),
       actions = el("div", "", "ds-row");
@@ -1255,8 +1297,7 @@ async function account() {
         $("#editor h2").textContent = "글 정보 수정";
         $("fieldset button").textContent = "변경 사항 저장";
         $("details").hidden = true;
-        $("#rights").required = false;
-        $(".rights").hidden = true;
+        askRights(false);
         for (const k of ["title", "author", "description", "genre"])
           form.elements[k].value = b[k];
         if (b.image) {
@@ -1291,6 +1332,8 @@ async function account() {
         "ghost",
       ),
     );
+    if (!b.visible && !b.appealed)
+      actions.prepend(button("다시 공개 요청", () => appeal(b)));
     if (b.visible) {
       const link = el("a", b.author + " 프로필", "profileLink");
       link.href = "#author/" + b.authorId;
@@ -1300,6 +1343,17 @@ async function account() {
     card.append(
       el("strong", b.title),
       el("small", b.visible ? " · 공개 중" : " · 공개 중지"),
+      ...(b.hidden
+        ? [el("p", day(b.hiddenAt) + "부터 공개 중지 · 사유: " + b.hidden)]
+        : []),
+      ...(b.appealed
+        ? [
+            el(
+              "p",
+              day(b.appealed) + "에 다시 공개를 요청했어요. 검토 중이에요.",
+            ),
+          ]
+        : []),
       actions,
     );
     return card;
@@ -1308,6 +1362,22 @@ async function account() {
     me.name,
     el("strong", "출판한 책 " + mine.length + "권"),
     ...nodes,
+    ...(reports.length ? [el("strong", "내가 신고한 글")] : []),
+    ...reports.map((r) =>
+      el(
+        "p",
+        "《" +
+          r.title +
+          "》 · " +
+          day(r.created) +
+          " 신고 · " +
+          (!r.closed
+            ? "검토 중"
+            : r.visible
+              ? "검토 후 공개 유지"
+              : "공개 중지"),
+      ),
+    ),
     button(
       "새 글 올리기",
       () => {
@@ -1340,9 +1410,9 @@ async function admin() {
     ...reports.map((r) => {
       const card = el("section", "", "manage"),
         row = el("div", "", "ds-row");
-      const decide = (label, decision) =>
+      const decide = (label, decision, reason) =>
         button(label, async () => {
-          await api("moderate", { id: r.book, decision });
+          await api("moderate", { id: r.book, decision, reason });
           await refresh();
           await admin();
         });
@@ -1357,9 +1427,32 @@ async function admin() {
             "ghost",
           ),
         );
-        row.append(decide("공개 중지", "hide"), decide("신고 종결", "dismiss"));
+        row.append(
+          button("공개 중지", () =>
+            dialog(
+              "《" + r.title + "》 공개 중지",
+              el("p", "사유를 고르면 작가의 계정 화면에 표시돼요."),
+              decide("저작권 침해", "hide", "저작권 침해 신고"),
+              decide(
+                "명예훼손·사생활 침해",
+                "hide",
+                "명예훼손·사생활 침해 신고",
+              ),
+              decide("금지된 내용", "hide", "금지된 내용"),
+              button("취소", admin, "ghost"),
+            ),
+          ),
+          decide("신고 종결", "dismiss"),
+        );
       } else row.append(decide("다시 공개", "restore"));
-      card.append(el("strong", r.title), el("p", r.reason), row);
+      card.append(
+        el("strong", r.title),
+        el("p", (r.created ? day(r.created) + " 신고 · " : "") + r.reason),
+        ...(r.appeal
+          ? [el("p", day(r.appealed) + " 다시 공개 요청 · " + r.appeal)]
+          : []),
+        row,
+      );
       return card;
     }),
   );
@@ -1378,7 +1471,11 @@ $("#report").onclick = () => {
   f.prepend(input("reason", "신고 사유 · 500자 이내", "textarea"));
   dialog(
     "《" + current.title + "》 신고",
-    el("p", "저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요."),
+    el(
+      "p",
+      "저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요. 처리 결과는 계정 화면에 표시돼요.",
+    ),
+    docLink("신고 처리 절차 보기", "/copyright.html"),
     f,
   );
 };
@@ -1391,28 +1488,6 @@ $("#share").onclick = async () => {
     dialog("책 링크", el("code", link));
   }
 };
-function policy(back) {
-  dialog(
-    "이용 안내 및 개인정보",
-    ...(me.contact ? [el("p", "운영 및 권리 침해 문의 · " + me.contact)] : []),
-    el("strong", "무료로 읽고 출판하기"),
-    el(
-      "p",
-      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 글타래를 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
-    ),
-    el("strong", "저장하는 정보"),
-    el(
-      "p",
-      "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 읽은 기록에서 삭제하면 해당 열람 정보는 추천에서도 제외됩니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
-    ),
-    el(
-      "p",
-      "원고를 선택하면 서버로 전송됩니다. 미출판 원고는 새 원고로 교체하거나 24시간이 지나면 정리합니다. 탈퇴하면 계정과 관련 데이터를 운영 저장소에서 삭제합니다. 운영 백업은 7일이 지난 후 다음 정기 백업 때 정리합니다. 복구 코드가 없으면 비밀번호를 재설정할 수 없습니다.",
-    ),
-    button("확인", back || (() => panel.close()), "primary"),
-  );
-}
-$("#policy").onclick = () => policy();
 $("#theme").value = localStorage.getItem("ds-theme") || "";
 $("#theme").onchange = (e) => ds.setTheme(e.target.value);
 async function refresh() {
