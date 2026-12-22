@@ -7,6 +7,7 @@ struct AccountView: View {
   @State private var name = ""
   @State private var password = ""
   @State private var code = ""
+  @State private var isOldEnough = false
   @State private var agreed = false
   @State private var deletes = false
   @State private var recovery: String?
@@ -16,6 +17,8 @@ struct AccountView: View {
     case signUp = "회원가입"
     case recover = "비밀번호 재설정"
   }
+
+  private var consents: Bool { isOldEnough && agreed }
 
   var body: some View {
     NavigationStack {
@@ -27,9 +30,7 @@ struct AccountView: View {
         } else {
           signedOut
         }
-        Section {
-          NavigationLink("이용 안내 및 개인정보") { PolicyView() }
-        }
+        Section { LegalLinks() }
       }
       .formStyle(.grouped)
       .navigationTitle(recovery == nil ? model.account.name ?? mode.rawValue : "복구 코드")
@@ -70,18 +71,31 @@ struct AccountView: View {
         .textContentType(mode == .logIn ? .password : .newPassword)
         .accessibilityIdentifier("password")
       if mode == .signUp {
-        Toggle("이용 안내와 개인정보 처리 내용을 확인했어요.", isOn: $agreed)
+        Toggle("만 14세 이상이에요.", isOn: $isOldEnough)
+          .accessibilityIdentifier("old-enough")
+        Toggle(isOn: $agreed) {
+          Text(linked("[이용약관](\(model.engine.termsLink()))에 동의해요."))
+        }
+          .accessibilityIdentifier("agreed")
+        Text(
+          linked(
+            "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. [개인정보 처리방침](\(model.engine.privacyLink()))에서 자세히 볼 수 있어요."
+          )
+        )
+        .font(.footnote)
+        .foregroundStyle(Color.faint)
       }
       SubmitButton(
-        mode.rawValue, disabled: name.isEmpty || password.isEmpty || (mode == .signUp && !agreed)
+        mode.rawValue, disabled: name.isEmpty || password.isEmpty || (mode == .signUp && !consents)
       ) {
         let (mode, name, password, code) = (mode, name, password, code)
+        let consents = self.consents
         let recovery: String? = try await model.work {
           switch mode {
           case .logIn:
             try $0.logIn(name: name, password: password)
             return nil
-          case .signUp: return try $0.signUp(name: name, password: password)
+          case .signUp: return try $0.signUp(name: name, password: password, agreed: consents)
           case .recover: return try $0.recover(name: name, code: code, password: password)
           }
         }
@@ -90,6 +104,11 @@ struct AccountView: View {
         if recovery == nil { dismiss() }
       }
     }
+  }
+
+  /// `Text` doesn't fill in addresses inside Markdown links.
+  private func linked(_ markdown: String) -> AttributedString {
+    (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
   }
 
   @ViewBuilder private func saveCode(_ code: String) -> some View {
@@ -165,29 +184,16 @@ struct SubmitButton: View {
   }
 }
 
-private struct PolicyView: View {
+/// The same documents as on the web, so that they can't differ.
+struct LegalLinks: View {
   @Environment(Model.self) private var model
 
   var body: some View {
-    Form {
-      if !model.account.contact.isEmpty {
-        Text("운영 및 권리 침해 문의 · \(model.account.contact)")
-      }
-      Section("무료로 읽기") {
-        Text(
-          "저작권은 창작자에게 있습니다. 기본 수록작 9편은 글타래를 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다."
-        )
-      }
-      Section("저장하는 정보") {
-        Text(
-          "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 기기에만 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 로그인은 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다."
-        )
-        Text(
-          "열어 본 책은 인터넷 없이 읽을 수 있도록 이 기기에 보관합니다. 탈퇴하면 계정과 관련 데이터를 운영 저장소에서 삭제합니다. 운영 백업은 7일이 지난 후 다음 정기 백업 때 정리합니다."
-        )
-      }
+    Group {
+      Link("이용약관", destination: URL(string: model.engine.termsLink())!)
+      Link("개인정보 처리방침", destination: URL(string: model.engine.privacyLink())!)
+      Link("권리 침해 신고", destination: URL(string: model.engine.copyrightLink())!)
     }
-    .formStyle(.grouped)
-    .navigationTitle("이용 안내 및 개인정보")
+    .foregroundStyle(Color.brand)
   }
 }

@@ -50,6 +50,32 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.textFields["name"].firstMatch.waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["submit"].firstMatch.isEnabled)
     capture("account")
+    choose("회원가입")
+    XCTAssertTrue(element("agreed").waitForExistence(timeout: 10))
+    XCTAssertTrue(element("old-enough").exists)
+    #if os(iOS)
+      // The identifier of a link in a text is its address.
+      let address = app.links["이용약관"].firstMatch.identifier
+      XCTAssertTrue(address.hasSuffix("/terms.html"), address)
+    #endif
+    capture("signup")
+  }
+
+  /// Presses a segment and waits until it is chosen.
+  private func choose(_ title: String) {
+    #if os(iOS)
+      let segment = app.segmentedControls.buttons[title].firstMatch
+    #else
+      let segment = app.radioButtons[title].firstMatch
+    #endif
+    // A sheet on macOS lists its controls before they can be clicked.
+    let ready = expectation { segment.exists && segment.isHittable }
+    let shown = XCTWaiter.wait(for: [ready], timeout: 20)
+    XCTAssertEqual(shown, .completed, app.debugDescription)
+    press(segment)
+    let chosen = expectation { segment.isSelected || segment.value as? Int == 1 }
+    let result = XCTWaiter.wait(for: [chosen], timeout: 10)
+    XCTAssertEqual(result, .completed, app.debugDescription)
   }
 
   private func element(_ id: String) -> XCUIElement {
