@@ -39,35 +39,4 @@ CREATE INDEX IF NOT EXISTS subscribed_author ON subscriptions(author);
 CREATE TRIGGER IF NOT EXISTS remove_subscriptions AFTER DELETE ON authors BEGIN
     DELETE FROM subscriptions WHERE author=OLD.id;
 END;
--- Reactions belong to a passage of a book. Bundled books have no row in books.
-CREATE TABLE IF NOT EXISTS likes(
-    book TEXT NOT NULL,
-    part INTEGER NOT NULL,
-    at INTEGER NOT NULL,
-    user TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
-    PRIMARY KEY(book,part,at,user)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS likes_by_user ON likes(user);
-CREATE TABLE IF NOT EXISTS comments(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
-    book TEXT NOT NULL,
-    part INTEGER NOT NULL,
-    at INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    text TEXT NOT NULL,
-    created INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS comments_by_passage ON comments(book,part,at);
-CREATE INDEX IF NOT EXISTS comments_by_user ON comments(user);
-CREATE TABLE IF NOT EXISTS comment_reports(
-    comment INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
-    user TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
-    PRIMARY KEY(comment,user)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS comment_reports_by_user ON comment_reports(user);
-CREATE TRIGGER IF NOT EXISTS remove_reactions AFTER DELETE ON books BEGIN
-    DELETE FROM likes WHERE book=OLD.id;
-    DELETE FROM comments WHERE book=OLD.id;
-END;
-PRAGMA user_version=4;
+PRAGMA user_version=3;

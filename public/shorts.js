@@ -3,7 +3,6 @@ import { coverOf, hueOf, sizeOf } from "./feed.js";
 
 export function createShorts(box, deps) {
   const { el, icon, mark, load, order, read, share, inProgress } = deps;
-  const reactions = new Map();
   let next,
     slides = [],
     current = 0,
@@ -33,31 +32,18 @@ export function createShorts(box, deps) {
     );
     const book = el("div", "", "shortBook");
     book.append(el("strong", b.title), byline);
-    const save = el("button", "", "shortIcon");
+    const save = el("button", "", "shortIcon shortSave");
     const link = el("button", "", "shortIcon");
-    link.innerHTML = icon("share");
+    link.innerHTML = icon("share") + "링크 복사";
     link.setAttribute("aria-label", "이 대목 링크 복사");
     link.onclick = () => share(item);
     const open = el("button", "", "ds-btn ds-btn--primary shortRead");
     open.onclick = () => read(item);
     about.append(coverOf(b, el), book, open);
-
-    const like = el("button", "", "shortIcon shortLike");
-    like.onclick = () => toggleLike(item);
-    const talk = el("button", "", "shortIcon");
-    talk.onclick = () => deps.comments(item);
     const actions = el("div", "", "shortActions");
-    actions.append(like, talk, link, save);
+    actions.append(save, link);
     node.append(quote, about, actions);
     const update = () => {
-      const { liked, likes, comments } = item.reaction;
-      like.innerHTML = icon("heart", liked);
-      like.append(el("span", likes || ""));
-      like.setAttribute("aria-label", "좋아요 " + likes + "개");
-      like.setAttribute("aria-pressed", liked);
-      talk.innerHTML = icon("comment");
-      talk.append(el("span", comments || ""));
-      talk.setAttribute("aria-label", "댓글 " + comments + "개");
       mark(save, b);
       open.textContent = inProgress(b) ? "이어 읽기" : "읽기";
       open.setAttribute(
@@ -65,48 +51,8 @@ export function createShorts(box, deps) {
         inProgress(b) ? "읽던 곳부터 이어 읽기" : "이 대목부터 읽기",
       );
     };
-    item.update = update;
-    react(item);
-    return { node, update, item };
-  }
-  // Reading still works when reactions cannot be loaded.
-  async function loadReactions(book) {
-    const rows = await deps.reactions(book).catch(() => []);
-    reactions.set(book.id, rows);
-    return rows;
-  }
-  function react(item) {
-    item.reaction = {
-      likes: 0,
-      comments: 0,
-      liked: false,
-      ...reactions
-        .get(item.book.id)
-        ?.find((r) => r.part === item.part && r.at === item.at),
-    };
-    item.update();
-  }
-  async function toggleLike(item, on = !item.reaction.liked) {
-    if (item.liking || !deps.signedIn(() => toggleLike(item, true))) return;
-    const before = item.reaction;
-    if (before.liked === on) return;
-    item.liking = true;
-    item.reaction = {
-      ...before,
-      liked: on,
-      likes: before.likes + (on ? 1 : -1),
-    };
-    item.update();
-    try {
-      const { likes } = await deps.like(item, on);
-      item.reaction = { ...item.reaction, likes };
-    } catch (e) {
-      item.reaction = before;
-      deps.failed(e);
-    } finally {
-      item.liking = false;
-      item.update();
-    }
+    update();
+    return { node, update };
   }
   function append(item) {
     const s = slide(item);
@@ -176,17 +122,14 @@ export function createShorts(box, deps) {
       const [bookId, part, at] = target.split("/");
       const book = books.find((b) => b.id === bookId);
       if (book && /^\d+$/.test(part) && +part < book.count) {
-        const [text] = await Promise.all([
-          load(book, +part).catch(() => ""),
-          loadReactions(book),
-        ]);
+        const text = await load(book, +part).catch(() => "");
         if (id !== session) return;
         const found = passagesOf(text).find((p) => p.at === +at);
         if (found) append({ book, part: +part, ...found });
       }
       if (!slides.length) deps.missing();
     }
-    next = passageStream(books, load, Math.random, loadReactions);
+    next = passageStream(books, load);
     fill();
   }
   // Repeated key presses count from the target, not from a half-finished scroll.
@@ -227,14 +170,6 @@ export function createShorts(box, deps) {
     show(target) {
       if (target ? target !== opened : !session) start(target);
       opened = target || opened;
-    },
-    // Which passages are liked depends on the account.
-    async reload() {
-      const books = new Map(
-        slides.map(({ item }) => [item.book.id, item.book]),
-      );
-      await Promise.all([...books.values()].map(loadReactions));
-      for (const { item } of slides) if (!item.liking) react(item);
     },
     update: () => slides.forEach((s) => s.update()),
   };

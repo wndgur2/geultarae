@@ -55,25 +55,4 @@ offline = false;
 assert.equal((await resumed()).book.id, "s0");
 // Withdrawn books are skipped.
 assert.equal(await passageStream([originals[0]], async () => "")(), null);
-// Popular passages come first, never repeat, and stay clear of the ending.
-const [popular] = passagesOf(await load(originals[0], 2)).slice(-1);
-const reacted = passageStream(
-  [originals[0]],
-  load,
-  () => 0,
-  async () => [
-    { part: 9, at: 0 },
-    { part: 3, at: 9999 },
-    { part: 2, at: popular.at },
-  ],
-);
-await reacted(); // The unknown paragraph is dropped here.
-const first = await reacted();
-assert.deepEqual([first.part, first.at], [2, popular.at]);
-const rest = new Set();
-for (let item; (item = await reacted());) {
-  const key = item.part + "/" + item.at;
-  assert.ok(!rest.has(key) && key !== "2/" + popular.at);
-  rest.add(key);
-}
 console.log("passages OK", seen.size);

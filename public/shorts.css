@@ -63,68 +63,33 @@
 }
 .shortActions {
   display: flex;
-  justify-content: space-between;
-  margin: 0 -10px;
+  gap: 24px;
 }
 .shortIcon {
-  min-width: 44px;
   height: 44px;
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   color: var(--ds-ink-2);
 }
 .shortIcon svg {
   width: 22px;
   height: 22px;
 }
-.shortIcon[aria-pressed="true"] {
+.shortSave::after {
+  content: "저장" / "";
+}
+.shortSave[aria-pressed="true"] {
   color: var(--ds-accent);
 }
-.shortIcon span:empty {
-  display: none;
-}
-.shortLike[aria-pressed="true"] {
-  color: var(--brand-red);
+.shortSave[aria-pressed="true"]::after {
+  content: "저장됨" / "";
 }
 .shortRead {
   flex: none;
   min-height: 44px;
   padding-inline: 18px;
   border-radius: 22px;
-}
-.comments {
-  max-height: 44dvh;
-  overflow-y: auto;
-}
-.comment {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--ds-border);
-}
-.commentHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  font-size: 14px;
-}
-.commentHead small {
-  font-size: 12px;
-  margin-right: auto;
-}
-.commentHead .ds-btn {
-  font-size: 12px;
-  min-height: 36px;
-  padding: 0 6px;
-}
-.commentWriter {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ds-accent-ink);
-  background: var(--ds-accent-soft);
-  padding: 2px 7px;
-  border-radius: 9px;
 }
 .shortMessage {
   background: var(--ds-surface);

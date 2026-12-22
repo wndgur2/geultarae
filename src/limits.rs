@@ -31,8 +31,7 @@ pub fn check(r: &Request, key: &str) -> Result<()> {
         "signup" => ("signup", 10, 3600),
         "login" | "recover" | "delete-account" => ("auth", 20, 300),
         "import" | "publish" | "edit" | "profile" => ("press", 45, 600),
-        "comment" => ("comment", 20, 600),
-        "report" | "comment-report" => ("report", 12, 600),
+        "report" => ("report", 12, 600),
         _ => ("other", 600, 60),
     };
     let ip = if env::var_os("YB_SECURE").is_some() {

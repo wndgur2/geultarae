@@ -133,12 +133,6 @@ fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
     t.commit()?;
     Ok(meta)
 }
-pub fn sample(id: &str) -> bool {
-    matches!(
-        id,
-        "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8"
-    )
-}
 pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V> {
     let id = field(v, "id", 32)?;
     if key == "publish" {
@@ -146,7 +140,10 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
     }
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let missing = || Failure(404, "대상 도서를 찾을 수 없어요.".into());
-    let sample = sample(id);
+    let sample = matches!(
+        id,
+        "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8"
+    );
     match key {
         "subscribe" => {
             if v["following"].as_bool().ok_or("구독 상태를 확인하세요.")? {
