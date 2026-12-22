@@ -57,7 +57,7 @@ async function publish(draft, title) {
     const name = "pictures" + Date.now();
     await call("signup", {
       name,
-      password: "only-for-tests-741",
+      password: crypto.randomUUID(),
       agreed: true,
     });
     // PDF keeps no order between text and pictures, so it comes from the page.
