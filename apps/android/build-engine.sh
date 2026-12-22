@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 tools=$(echo "$NDK"/toolchains/llvm/prebuilt/*/bin)
 
 cargo build --locked -p yeobaek-engine
-host=$(ls target/debug/libyeobaek_engine.{so,dylib} 2>/dev/null | head -1)
+host=target/debug/libyeobaek_engine.so
+[[ $(uname) == Linux ]] || host=target/debug/libyeobaek_engine.dylib
 rm -rf "${bindings:?}"/* "${libraries:?}"/*
 cargo run --locked -q -p yeobaek-engine --features bindgen --bin uniffi-bindgen -- \
   generate "$host" --language kotlin --no-format --out-dir "$bindings"
