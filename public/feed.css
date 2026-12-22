@@ -37,7 +37,7 @@ nav {
   margin-right: auto;
 }
 .brand svg {
-  width: 81px;
+  width: 106px;
 }
 #search {
   position: absolute;
@@ -449,7 +449,7 @@ main {
   font-weight: 700;
 }
 .imprint svg {
-  width: 55px;
+  width: 68px;
 }
 footer button,
 footer select {
@@ -546,7 +546,7 @@ footer select {
     height: 44px;
   }
   .brand svg {
-    width: 68px;
+    width: 91px;
   }
   #publish {
     min-height: 40px;
