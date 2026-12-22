@@ -2,6 +2,7 @@
 set -eu
 node tests/originals.mjs
 node tests/recommend.mjs
+node tests/passages.mjs
 mkdir -p work
 export YB_DATA=$(mktemp -d "$PWD/work/test.XXXXXX")
 export YB_BIND=127.0.0.1:4273
@@ -19,8 +20,10 @@ start(){
  exit 1
 }
 start
+node tests/burst.mjs
 node tests/api.mjs
 node tests/browser.cjs
+node tests/shorts.cjs
 kill "$server";wait "$server" || true
 mkdir "$YB_DATA/restore"
 cp "$YB_DATA/snapshot.db" "$YB_DATA/restore/yeobaek.sqlite3"
