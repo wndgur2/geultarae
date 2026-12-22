@@ -1,6 +1,3 @@
-.shortsView {
-  --tabs: 0px;
-}
 .shortsView main {
   padding: 0;
 }
@@ -9,7 +6,7 @@
 }
 #shortsPage {
   position: relative;
-  height: calc(100dvh - var(--top) - var(--tabs));
+  height: calc(100dvh - var(--top));
 }
 #shorts {
   height: 100%;
@@ -54,40 +51,6 @@
 .short blockquote p + p {
   margin-top: 0.45em;
 }
-/* The bookmark from the logo hangs over the page. Saving pulls it down. */
-.shortSave {
-  position: absolute;
-  top: 0;
-  right: 22px;
-  width: 48px;
-  height: 76px;
-}
-.shortSave svg {
-  display: none;
-}
-.shortSave::before {
-  content: "";
-  position: absolute;
-  inset: 0 11px auto;
-  height: 44px;
-  background: light-dark(hsl(var(--hue) 26% 80%), hsl(var(--hue) 18% 32%));
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 10px), 0 100%);
-  transition:
-    height 0.25s cubic-bezier(0.3, 1.5, 0.6, 1),
-    background-color 0.2s;
-}
-.shortSave[aria-pressed="true"]::before {
-  height: 64px;
-  background: #f25b37;
-}
-@media (hover: hover) {
-  .shortSave:hover::before {
-    height: 52px;
-  }
-  .shortSave[aria-pressed="true"]:hover::before {
-    height: 64px;
-  }
-}
 .shortAbout {
   display: flex;
   align-items: center;
@@ -121,17 +84,6 @@
 .shortBook .duration {
   overflow: hidden;
 }
-.shortIcon {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  margin-right: -8px;
-  color: var(--quiet);
-}
-.shortIcon svg {
-  width: 22px;
-  height: 22px;
-}
 .shortRead {
   flex: none;
   min-height: 44px;
@@ -160,6 +112,54 @@
   justify-content: center;
   gap: 16px;
 }
+#shortsBack,
+#shortsMore {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: calc(8px + env(safe-area-inset-top));
+  width: 44px;
+  height: 44px;
+  color: var(--ds-ink-2);
+}
+#shortsBack {
+  left: 13px;
+}
+#shortsMore {
+  right: 11px;
+}
+#shortsMore svg {
+  stroke-width: 3;
+}
+#shortsMenu {
+  position: fixed;
+  inset: calc(54px + env(safe-area-inset-top)) 14px auto auto;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--ds-border);
+  border-radius: 16px;
+  color: var(--ds-ink);
+  background: var(--ds-bg);
+  box-shadow: 0 8px 28px #0003;
+}
+#shortsMenu button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 168px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+#shortsMenu button:active {
+  background: var(--ds-surface-2);
+}
+#shortsBack svg,
+#shortsMore svg {
+  width: 22px;
+  height: 22px;
+}
 .shortsMove {
   position: absolute;
   top: 50%;
@@ -173,6 +173,16 @@
   height: 48px;
   border-radius: 50%;
   background: var(--ds-surface-2);
+}
+.shortsMove hr {
+  width: 20px;
+  margin: 4px auto;
+  border: 0;
+  border-top: 1px solid var(--ds-border);
+}
+.shortsMove [aria-pressed="true"],
+#shortsMenu [aria-pressed="true"] svg {
+  color: var(--ds-accent);
 }
 .shortsMove button:disabled {
   opacity: 0.35;
@@ -191,16 +201,21 @@
 @media (max-width: 800px) {
   .shortsView {
     --top: 0px;
-    --tabs: calc(65px + env(safe-area-inset-bottom));
   }
   .shortsView header,
+  .shortsView aside,
   .shortsMove {
     display: none;
   }
   .short {
     width: 100%;
-    padding: 64px max(24px, (100% - 560px) / 2) 18px;
+    padding: 64px max(24px, (100% - 560px) / 2)
+      calc(18px + env(safe-area-inset-bottom));
     border-radius: 0;
+  }
+  #shortsBack,
+  #shortsMore {
+    display: inline-flex;
   }
 }
 @media (max-width: 360px), (max-height: 690px) {

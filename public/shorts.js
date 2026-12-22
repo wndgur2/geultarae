@@ -18,7 +18,7 @@ export function setPassage(quote, text) {
 }
 
 export function createShorts(box, deps) {
-  const { el, icon, mark, load, order, read, share, inProgress } = deps;
+  const { el, load, order, read, inProgress } = deps;
   let next,
     slides = [],
     current = 0,
@@ -49,17 +49,11 @@ export function createShorts(box, deps) {
     );
     const book = el("div", "", "shortBook");
     book.append(el("strong", b.title), byline);
-    const save = el("button", "", "shortSave");
-    const link = el("button", "", "shortIcon");
-    link.innerHTML = icon("share");
-    link.setAttribute("aria-label", "이 대목 링크 복사");
-    link.onclick = () => share(item);
     const open = el("button", "", "ds-btn ds-btn--primary shortRead");
     open.onclick = () => read(item);
-    about.append(coverOf(b, el), book, link, open);
-    node.append(save, quote, about);
+    about.append(coverOf(b, el), book, open);
+    node.append(quote, about);
     const update = () => {
-      mark(save, b);
       open.textContent = inProgress(b) ? "이어 읽기" : "읽기";
       open.setAttribute(
         "aria-label",
@@ -67,13 +61,16 @@ export function createShorts(box, deps) {
       );
     };
     update();
-    return { node, update };
+    return { node, update, item };
   }
   function append(item) {
     const s = slide(item);
     slides.push(s);
     box.append(s.node);
+    if (slides.length === current + 1) moved();
   }
+  // Save and share act on the passage in view.
+  const moved = () => deps.moved(current, slides[current]?.item);
   function message(text, label, action) {
     const node = el("div", "", "short shortMessage");
     node.append(el("p", text));
@@ -132,7 +129,7 @@ export function createShorts(box, deps) {
     current = 0;
     box.replaceChildren();
     box.scrollTop = 0;
-    deps.moved(0);
+    moved();
     const books = order();
     if (target) {
       const [bookId, part, at] = target.split("/");
@@ -171,7 +168,7 @@ export function createShorts(box, deps) {
     // Ignore scrolling caused by a size change. The observer restores it.
     if (!height || box.clientHeight !== height) return;
     current = Math.round(box.scrollTop / height);
-    deps.moved(current);
+    moved();
     settle();
     fill();
   };
@@ -188,6 +185,9 @@ export function createShorts(box, deps) {
       if (target ? target !== opened : !session) start(target);
       opened = target || opened;
     },
-    update: () => slides.forEach((s) => s.update()),
+    update() {
+      slides.forEach((s) => s.update());
+      moved();
+    },
   };
 }

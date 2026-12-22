@@ -21,6 +21,8 @@ const paths = {
   shorts: "M4 7.5h16v9H4z M7 3.5h10 M7 20.5h10",
   share:
     "M12 15V4 M7.5 8.5 12 4l4.5 4.5 M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5",
+  more: "M12 5.5v.01 M12 12v.01 M12 18.5v.01",
+  back: "M20 12H4 M10 6l-6 6 6 6",
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
@@ -317,10 +319,9 @@ const inProgress = (b) => {
   const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
   return n + f > 0;
 };
+let shown;
 const shorts = createShorts($("#shorts"), {
   el,
-  icon,
-  mark,
   async load(b, n) {
     if (b.tile !== undefined) return bodyOf((await originalSections(b))[n]);
     const res = await fetch("/data/" + b.id + "/" + n + ".txt");
@@ -345,18 +346,55 @@ const shorts = createShorts($("#shorts"), {
   read({ book, part, at }) {
     openBook(book, false, inProgress(book) ? null : { part, at });
   },
-  async share({ book, part, at }) {
-    const url = `${location.origin}/#shorts/${book.id}/${part}/${at}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      note("이 대목의 링크를 복사했어요.");
-    } catch {
-      dialog("대목 링크", el("code", url));
+  moved(n, item) {
+    $("[data-step='-1']").disabled = !n;
+    shown = item;
+    for (const btn of document.querySelectorAll(".shortAction"))
+      btn.disabled = !item;
+    if (!item) return;
+    for (const btn of document.querySelectorAll("[data-short=save]")) {
+      mark(btn, item.book);
+      const label = saved.has(item.book.id) ? "저장 취소" : "저장하기";
+      btn.setAttribute("aria-label", label);
+      if (btn.closest("#shortsMenu")) btn.append(el("span", label));
+      else btn.title = label;
     }
   },
-  moved: (n) => ($("[data-step='-1']").disabled = !n),
   missing: () => note("링크의 대목을 찾지 못해 다른 대목을 보여 드려요."),
 });
+async function sharePassage({ book, part, at }) {
+  const url = `${location.origin}/#shorts/${book.id}/${part}/${at}`;
+  // Phones have a share sheet. Elsewhere a copied link is quicker.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      return await navigator.share({ title: book.title, url });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    note("이 대목의 링크를 복사했어요.");
+  } catch {
+    dialog("대목 링크", el("code", url));
+  }
+}
+for (const btn of document.querySelectorAll("[data-short=share]"))
+  btn.onclick = () => sharePassage(shown);
+// Close first: saving redraws the button that was tapped.
+$("#shortsMenu").addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest("button")) $("#shortsMenu").hidePopover();
+  },
+  true,
+);
+// Phones hide the tabs here, so shorts needs its own way out.
+let cameFromFeed = false;
+$("#shortsBack").onclick = () => {
+  if (cameFromFeed) history.back();
+  else location.hash = "home";
+};
 for (const btn of document.querySelectorAll("[data-step]"))
   btn.onclick = () => shorts.go(+btn.dataset.step);
 document.addEventListener("keydown", (e) => {
@@ -371,6 +409,7 @@ document.addEventListener("keydown", (e) => {
 function render() {
   const mode = view();
   if (mode !== previousMode) {
+    if (mode === "shorts") cameFromFeed = previousMode !== undefined;
     if (mode === "author") {
       beforeProfile = {
         genre,

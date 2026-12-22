@@ -97,8 +97,24 @@ const { chromium } = require("playwright-core"),
     // Save, then visit another view and return to the same passage.
     const kept = await quote(3);
     const slide = p.locator(".short").nth(3);
-    await slide.locator("[aria-pressed]").click();
-    await p.waitForSelector('.short [aria-pressed="true"]');
+    await p.click("#shortsMore");
+    await p.locator("#shortsMenu").getByText("저장하기").click();
+    await p.waitForSelector("#shortsMenu", { state: "hidden" });
+    await p.click("#shortsMore");
+    await p.locator("#shortsMenu").getByText("저장 취소").waitFor();
+    await p.keyboard.press("Escape");
+    // The same actions sit under the arrows on wide screens.
+    await p.setViewportSize({ width: 1360, height: 800 });
+    await at(3);
+    assert.equal(await p.locator("#shortsMore").isVisible(), false);
+    const wide = p.locator(".shortsMove [data-short=save]");
+    assert.equal(await wide.getAttribute("aria-pressed"), "true");
+    await p.click("[data-step='1']");
+    await p.waitForSelector('.shortsMove [aria-pressed="false"]');
+    await p.click("[data-step='-1']");
+    await p.waitForSelector('.shortsMove [aria-pressed="true"]');
+    await p.setViewportSize({ width: 390, height: 700 });
+    await at(3);
     await slide.locator(".name").click();
     await p.waitForSelector("#authorPage h1");
     await p.goBack();
@@ -125,7 +141,9 @@ const { chromium } = require("playwright-core"),
     assert.equal(await quote(3), kept);
 
     // A shared link starts at its passage, also on another device.
-    await slide.locator('[aria-label="이 대목 링크 복사"]').click();
+    await p.click("#shortsMore");
+    await p.locator("#shortsMenu").getByText("공유하기").click();
+    await p.waitForSelector("text=링크를 복사했어요");
     const url = await p.evaluate(() => navigator.clipboard.readText());
     assert.match(url, /#shorts\/s\d\/\d\/\d+$/);
     const other = await browser.newPage();
@@ -152,6 +170,19 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#toc"), "8");
     await p.goBack();
     await p.waitForSelector("#reader", { state: "hidden" });
+
+    // Phones have no tabs here. Back leaves a shared link for home and
+    // otherwise returns to where the reader came from.
+    assert.equal(await p.locator("aside").isVisible(), false);
+    await p.click("#shortsBack");
+    await p.waitForSelector(".card");
+    assert.ok(p.url().endsWith("#home"));
+    await p.click('a[href="#new"]');
+    await p.click('a[href="#shorts"]');
+    await p.waitForSelector(".short blockquote");
+    await p.click("#shortsBack");
+    await p.waitForSelector(".card");
+    assert.ok(p.url().endsWith("#new"));
 
     // Losing the connection leaves a way to continue.
     await p.route("**/books/*.js", (r) => r.abort());
