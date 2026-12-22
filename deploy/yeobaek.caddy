@@ -1,5 +1,5 @@
-# The old address stays: installed apps call its API, and public/move.js
-# sends web readers to the new one with their saved books.
+# The old address has no DNS record now. If it gets one again, public/move.js
+# sends web readers to the new address with their saved books.
 geultarae.sam-lee.cloud, yeobaek.sam-lee.cloud {
 	encode zstd gzip
 	header {

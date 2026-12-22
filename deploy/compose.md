@@ -19,7 +19,7 @@ docker compose exec -T app sh ./backup.sh
 ```
 
 - 도메인 A 레코드가 서버를 가리키면 deploy/yeobaek.caddy 블록을 공유 Caddyfile에 한 번만 추가합니다. 기존 파일을 먼저 백업하고 호스트와 컨테이너 사본에 동일한 내용을 반영합니다. Caddy 검증과 reload 후 기존 사이트와 새 도메인 모두 확인합니다.
-- 옛 주소 yeobaek.sam-lee.cloud의 DNS와 Caddy 블록은 지우지 않습니다. 이미 설치한 앱이 이 주소의 API를 쓰고, 웹에서는 public/move.js가 공유 링크와 비회원의 읽기 기록을 새 주소로 넘깁니다.
+- 옛 주소 yeobaek.sam-lee.cloud는 DNS 레코드를 지워 닫았습니다. A 레코드를 다시 넣으면 public/move.js가 공유 링크와 비회원의 읽기 기록을 새 주소로 넘깁니다.
 - deploy/yeobaek.cron은 /etc/cron.d/yeobaek에 root 소유, 0644로 설치합니다. 매일 03:10 UTC에 데이터 디렉터리 안의 snapshots에 백업합니다. 같은 디스크를 사용하므로 별도 저장소 복제는 추가 구성이 필요합니다.
 
 ## 배포 및 복구
