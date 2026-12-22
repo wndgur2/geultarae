@@ -28,14 +28,15 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
     }
 
     val pages: List<Page> = buildList {
+        val area = this@Pages.size
         val layout = measurer.measure(
             compose(part, fontSize),
             TextStyle(fontFamily = FontFamily.Serif, fontSize = fontSize.sp),
-            constraints = Constraints(maxWidth = size.width),
+            constraints = Constraints(maxWidth = area.width),
         )
         var first = 0
         for (line in 0 until layout.lineCount) {
-            if (line > first && layout.getLineBottom(line) - layout.getLineTop(first) > size.height) {
+            if (line > first && layout.getLineBottom(line) - layout.getLineTop(first) > area.height) {
                 add(Page(layout, first, line))
                 first = line
             }
