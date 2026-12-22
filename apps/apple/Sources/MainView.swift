@@ -59,7 +59,7 @@ struct MainView: View {
     TabView(selection: $screen) {
       tab(.home)
       Tab("쇼츠", systemImage: "square.stack", value: Screen.shorts) {
-        stack { ShortsView(fillsScreen: isPhone) { screen = beforeShorts } }
+        stack { ShortsView(fillsScreen: isPhone) { screen = moved(beforeShorts) } }
       }
       tab(.latest)
       tab(.following)
@@ -101,7 +101,6 @@ struct MainView: View {
       theme.apply()
       if phase == .active { Task { await model.refresh() } }
     }
-    .onChange(of: theme) { theme.apply() }
   }
 
   private func tab(_ feed: Feed) -> some TabContent<Screen> {

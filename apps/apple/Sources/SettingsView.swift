@@ -89,6 +89,8 @@ struct SettingsView: View {
     .formStyle(.grouped)
     .navigationTitle("설정")
     .tint(.brand)
+    // Here because the main window can be closed on a Mac.
+    .onChange(of: theme) { theme.apply() }
   }
 
   private var version: String {
