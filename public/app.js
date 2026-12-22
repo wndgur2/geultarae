@@ -1286,7 +1286,9 @@ function deleteAccount() {
 }
 async function account() {
   if (!me.name) return auth();
-  const [mine, reports] = await Promise.all([api("mine"), api("reports")]);
+  const [mine, reports, connections] = await Promise.all(
+    ["mine", "reports", "connections"].map((path) => api(path)),
+  );
   const nodes = mine.map((b) => {
     const card = el("section", "", "manage"),
       actions = el("div", "", "ds-row");
@@ -1381,6 +1383,24 @@ async function account() {
               : "공개 중지"),
       ),
     ),
+    ...(connections.length ? [el("strong", "글을 올릴 수 있는 AI 앱")] : []),
+    ...connections.map((c) => {
+      const card = el("section", "", "manage"),
+        row = el("div", "", "ds-row");
+      row.append(
+        button("연결 끊기", async () => {
+          await api("disconnect", { id: c.id });
+          await account();
+          note("연결을 끊었어요.");
+        }),
+      );
+      card.append(
+        el("strong", c.name || c.host),
+        el("p", c.host + " · " + day(c.created) + "에 연결"),
+        row,
+      );
+      return card;
+    }),
     button(
       "새 글 올리기",
       () => {

@@ -46,4 +46,8 @@ CREATE TRIGGER IF NOT EXISTS remove_consent AFTER DELETE ON books BEGIN
 END;
 -- Why a book is hidden, and the author's request to publish it again.
 CREATE TABLE IF NOT EXISTS notices(book TEXT PRIMARY KEY REFERENCES books ON DELETE CASCADE,reason TEXT NOT NULL,created INTEGER NOT NULL,appeal TEXT,appealed INTEGER);
+-- AI apps an account lets upload and publish. Only hashes of their tokens are kept.
+CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users ON DELETE CASCADE,client TEXT NOT NULL,name TEXT NOT NULL,host TEXT NOT NULL,redirect TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users ON DELETE CASCADE,client TEXT NOT NULL,name TEXT NOT NULL,host TEXT NOT NULL,terms TEXT NOT NULL,created INTEGER NOT NULL,access TEXT NOT NULL UNIQUE,refresh TEXT NOT NULL UNIQUE,previous TEXT,expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS granted ON grants(user);
 PRAGMA user_version=3;

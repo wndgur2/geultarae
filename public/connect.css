@@ -49,3 +49,40 @@ main.connect {
   margin: 6px 0 0;
   color: var(--ds-ink-2);
 }
+[hidden] {
+  display: none !important;
+}
+.connect form,
+.connect .error {
+  margin-top: 20px;
+}
+.connect .error {
+  color: var(--ds-danger-ink);
+}
+.connect .error:empty {
+  display: none;
+}
+.connect .agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.connect .agree input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 4px 0 0;
+}
+.connect .link {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--ds-accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#request p:not(form > p) {
+  margin: 0 0 12px;
+}
