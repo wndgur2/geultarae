@@ -6,11 +6,13 @@ struct Pages {
   let text: NSAttributedString
   let size: CGSize
   let ranges: [CFRange]
+  /// Where each paragraph begins in `text`.
+  let starts: [Int]
   private let setter: CTFramesetter
 
   init(_ part: Part, size: CGSize, fontSize: CGFloat, fontName: String) {
     self.size = size
-    text = Self.compose(part, fontSize: fontSize, fontName: fontName)
+    (text, starts) = Self.compose(part, fontSize: fontSize, fontName: fontName)
     setter = CTFramesetterCreateWithAttributedString(text)
     var ranges: [CFRange] = []
     var start = 0
@@ -49,9 +51,10 @@ struct Pages {
   }
 
   private static func compose(_ part: Part, fontSize: CGFloat, fontName: String)
-    -> NSAttributedString
+    -> (NSAttributedString, [Int])
   {
     let text = NSMutableAttributedString()
+    var starts: [Int] = []
     func add(_ string: String, scale: CGFloat = 1, bold: Bool = false, after: CGFloat) {
       let size = fontSize * scale
       var font = CTFontCreateWithName(fontName as CFString, size, nil)
@@ -72,8 +75,11 @@ struct Pages {
       add(introduction, scale: 0.85, after: fontSize * 2)
     }
     if let title = part.title { add(title, scale: 1.45, bold: true, after: fontSize * 1.2) }
-    for paragraph in part.paragraphs { add(paragraph, after: fontSize * 0.8) }
-    return text
+    for paragraph in part.paragraphs {
+      starts.append(text.length)
+      add(paragraph, after: fontSize * 0.8)
+    }
+    return (text, starts)
   }
 
   private static func style(line: CGFloat, after: CGFloat) -> CTParagraphStyle {

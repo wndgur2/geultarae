@@ -253,7 +253,7 @@ private fun Submit(
 }
 
 @Composable
-private fun Policy(model: Model) {
+fun Policy(model: Model) {
     val contact = model.account.contact
     if (contact.isNotEmpty()) Text("운영 및 권리 침해 문의 · $contact")
     Text("무료로 읽기", fontWeight = FontWeight.Bold)

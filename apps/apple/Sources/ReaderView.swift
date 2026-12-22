@@ -5,7 +5,7 @@ struct ReaderView: View {
   @Environment(Model.self) private var model
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
-  @AppStorage("fontSize") private var fontSize = 19.0
+  @AppStorage("fontSize") private var fontSize = FontSize.normal
   @AppStorage("spread") private var spread = true
   @State private var volume: Volume?
   @State private var part: Part?
@@ -44,7 +44,7 @@ struct ReaderView: View {
     #else
       .navigationTitle(volume?.title ?? "글타래")
     #endif
-    .task { await open(start.book) }
+    .task { await open(start.book, at: start.place) }
     .task {
       await BookFont.load()
       fontReady = BookFont.isReady
@@ -123,10 +123,10 @@ struct ReaderView: View {
       Text(volume?.title ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
       Spacer(minLength: 0)
       Button("글자 줄이기", systemImage: "textformat.size.smaller") {
-        fontSize = max(15, fontSize - 2)
+        fontSize = max(FontSize.range.lowerBound, fontSize - FontSize.step)
       }
       Button("글자 키우기", systemImage: "textformat.size.larger") {
-        fontSize = min(31, fontSize + 2)
+        fontSize = min(FontSize.range.upperBound, fontSize + FontSize.step)
       }
       if area.width >= 820 {
         Button(spread ? "한 쪽 보기" : "두 쪽 보기", systemImage: spread ? "rectangle" : "book") {
@@ -232,19 +232,23 @@ struct ReaderView: View {
     return "\(range) / \(total) · \(Int((progress * 100).rounded(.up)))%"
   }
 
-  private func open(_ book: String) async {
+  private func open(_ book: String, at place: Reading.Place? = nil) async {
     do {
       let volume = try await model.work { try $0.open(id: book) }
       self.volume = volume
       saved = model.engine.isSaved(id: book)
-      await load(volume.part, volume.offset)
+      if let place {
+        await load(place.part, 0, paragraph: Int(place.paragraph))
+      } else {
+        await load(volume.part, volume.offset)
+      }
     } catch {
       failure = error.text
     }
   }
 
-  /// Shows the page at `offset`, from 0 to 1, of a part.
-  private func load(_ n: UInt32, _ offset: Double) async {
+  /// Shows the page at `offset`, from 0 to 1, of a part, or the page of a paragraph.
+  private func load(_ n: UInt32, _ offset: Double, paragraph: Int? = nil) async {
     guard let id = volume?.id else { return }
     do {
       let loaded = try await model.work { try $0.part(id: id, part: n) }
@@ -252,6 +256,10 @@ struct ReaderView: View {
       (part, current) = (loaded, n)
       let pages = layout(loaded)
       self.pages = pages
+      if let paragraph, pages.starts.indices.contains(paragraph) {
+        show(pages.page(at: pages.starts[paragraph]))
+        return
+      }
       let count = pages.ranges.count
       show(min(count - 1, Int((offset * Double(count) + 1e-8).rounded(.down))))
     } catch {

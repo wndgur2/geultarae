@@ -38,7 +38,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,13 +83,13 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 @Composable
-fun ReaderScreen(model: Model, start: String, list: List<String>, close: () -> Unit) {
+fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?, close: () -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer(cacheSize = 0)
-    val settings = remember { context.getSharedPreferences("reader", 0) }
-    var fontSize by remember { mutableFloatStateOf(settings.getFloat("fontSize", 19f)) }
+    val settings = context.settings
+    val fontSize = settings.fontSize
     var book by rememberSaveable { mutableStateOf(start) }
     var volume by remember { mutableStateOf<Volume?>(null) }
     var number by remember { mutableIntStateOf(0) }
@@ -100,6 +99,9 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, close: () -> U
     var page by remember { mutableIntStateOf(0) }
     /** Where to go once the part is laid out, as a fraction of it. */
     var arrival by remember { mutableStateOf<Double?>(null) }
+    /** Goes before `arrival`. Only the first book opens at a passage, and only once. */
+    var paragraph by remember { mutableStateOf<Int?>(null) }
+    var placed by rememberSaveable { mutableStateOf(place == null) }
     var quiet by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
@@ -151,7 +153,12 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, close: () -> U
         opened?.let {
             volume = it
             saved = model.engine.isSaved(book)
-            load(it.part.toInt(), it.offset)
+            if (place != null && !placed) {
+                paragraph = place.paragraph
+                load(place.part, 0.0)
+            } else {
+                load(it.part.toInt(), it.offset)
+            }
         }
     }
     // Lays out a new part, or the same one after its page changed shape.
@@ -162,13 +169,15 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, close: () -> U
         val width = (area.width - gap * (columns - 1)) / columns
         val changed = Pages(text, measurer, IntSize(width, area.height), fontSize)
         pages = changed
-        val offset = arrival
+        val (offset, passage) = arrival to paragraph
         arrival = null
+        paragraph = null
+        placed = true
         show(
-            if (offset == null) {
-                changed.pageAt(character)
-            } else {
-                (offset * changed.pages.size + 1e-8).toInt().coerceAtMost(changed.pages.size - 1)
+            when {
+                passage != null -> changed.pageOf(passage)
+                offset == null -> changed.pageAt(character)
+                else -> (offset * changed.pages.size + 1e-8).toInt().coerceAtMost(changed.pages.size - 1)
             },
         )
     }
@@ -225,14 +234,10 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, close: () -> U
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                fun resize(change: Float) {
-                    fontSize = (fontSize + change).coerceIn(15f, 31f)
-                    settings.edit().putFloat("fontSize", fontSize).apply()
-                }
-                IconButton({ resize(-2f) }, enabled = !quiet) {
+                IconButton({ settings.fontSize -= Settings.STEP }, enabled = !quiet) {
                     Icon(Icons.Outlined.TextDecrease, "글자 줄이기")
                 }
-                IconButton({ resize(2f) }, enabled = !quiet) {
+                IconButton({ settings.fontSize += Settings.STEP }, enabled = !quiet) {
                     Icon(Icons.Outlined.TextIncrease, "글자 키우기")
                 }
                 IconButton({

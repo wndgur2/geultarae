@@ -2,8 +2,10 @@ package cloud.samlee.yeobaek
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,13 +31,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val model = (application as YeobaekApp).model
-        setContent { YeobaekTheme { Screens(model) } }
+        setContent {
+            val dark = settings.theme.dark ?: isSystemInDarkTheme()
+            // The clock and the navigation buttons follow the app, not the phone.
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
+                    SystemBarStyle.auto(0xE6FFFFFF.toInt(), 0x801B1B1B.toInt()) { dark },
+                )
+            }
+            YeobaekTheme(dark) { Screens(model) }
+        }
     }
 }
 
 @Composable
-fun YeobaekTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) {
+fun YeobaekTheme(dark: Boolean, content: @Composable () -> Unit) {
+    val colors = if (dark) {
         darkColorScheme(
             primary = Color(0xFFA3D7BD),
             onPrimary = Color(0xFF111413),
@@ -68,18 +81,25 @@ fun YeobaekTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, content = content)
 }
 
-/** Feeds, with an author, the account or a book on top. */
+/** Feeds, with shorts, an author, the account, settings or a book on top. */
 @Composable
 private fun Screens(model: Model) {
     var author by rememberSaveable { mutableStateOf<String?>(null) }
     var showsAccount by rememberSaveable { mutableStateOf(false) }
+    var showsSettings by rememberSaveable { mutableStateOf(false) }
+    var showsShorts by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    /** The part and paragraph to open the book at, if not at its last position. */
+    var place by rememberSaveable { mutableStateOf<IntArray?>(null) }
     val kept = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { model.refresh() } }
 
     // The chosen book first, then the list it was chosen from.
-    val open = { book: String, list: List<String> -> reading = ArrayList(listOf(book) + list) }
+    val open = { book: String, list: List<String> ->
+        place = null
+        reading = ArrayList(listOf(book) + list)
+    }
     val opened = reading
     val shownAuthor = author
     when {
@@ -89,10 +109,15 @@ private fun Screens(model: Model) {
                 model.changed()
             }
             BackHandler(onBack = close)
-            ReaderScreen(model, opened.first(), opened.drop(1), close)
+            val passage = place?.let { (part, paragraph) -> Place(part, paragraph) }
+            ReaderScreen(model, opened.first(), opened.drop(1), passage, close)
         }
         showsAccount -> {
             AccountScreen(model) { showsAccount = false }
+        }
+        showsSettings -> {
+            BackHandler { showsSettings = false }
+            SettingsScreen(model) { showsSettings = false }
         }
         shownAuthor != null -> {
             BackHandler { author = null }
@@ -100,8 +125,27 @@ private fun Screens(model: Model) {
                 AuthorScreen(model, shownAuthor, open) { author = null }
             }
         }
+        showsShorts -> {
+            BackHandler { showsShorts = false }
+            ShortsScreen(
+                model,
+                read = { passage, isBeingRead ->
+                    // Never lose the place of a book being read.
+                    place = if (isBeingRead) null else intArrayOf(passage.part.toInt(), passage.paragraph.toInt())
+                    reading = arrayListOf(passage.book.id)
+                },
+                showAuthor = { author = it },
+                close = { showsShorts = false },
+            )
+        }
         else -> kept.SaveableStateProvider("feeds") {
-            FeedScreen(model, open, { author = it }, { showsAccount = true })
+            FeedScreen(
+                model, open,
+                showAuthor = { author = it },
+                showAccount = { showsAccount = true },
+                showSettings = { showsSettings = true },
+                showShorts = { showsShorts = true },
+            )
         }
     }
 }

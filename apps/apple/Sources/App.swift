@@ -19,6 +19,11 @@ struct YeobaekApp: App {
       }
       .defaultSize(width: 1100, height: 820)
       .restorationBehavior(.disabled)
+      Settings {
+        NavigationStack { SettingsView() }
+          .environment(model)
+          .frame(width: 460, height: 560)
+      }
     #endif
   }
 }

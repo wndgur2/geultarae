@@ -251,6 +251,66 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
 }
 
 #[test]
+fn shorts_mix_books_without_repeating_or_keeping_them() {
+    let mut server = Server::new("shorts");
+    let id = publish(&server, "author");
+    let phone = server.device("phone");
+    phone.refresh().unwrap();
+    let shorts = phone.clone().shorts();
+    let round: Vec<_> = (0..10).map(|_| shorts.next().unwrap().unwrap()).collect();
+    let mut books: Vec<_> = round.iter().map(|passage| &passage.book.id).collect();
+    books.sort();
+    books.dedup();
+    assert_eq!(books.len(), 10);
+    assert!(books.contains(&&id));
+    assert!(!server.dir.join(format!("phone/books/{id}")).exists());
+    for passage in &round {
+        let book = &passage.book;
+        phone.clone().open(book.id.clone()).unwrap();
+        let part = phone.part(book.id.clone(), passage.part).unwrap();
+        let first = passage.text.split('\n').next().unwrap();
+        // A passage can join paragraphs, or stop inside a long one.
+        let paragraph = part.paragraphs[passage.paragraph as usize].trim();
+        assert!(first.starts_with(paragraph) || paragraph.starts_with(first));
+    }
+
+    // Built-in books carry on without a connection, and don't tell endings.
+    server.stop();
+    let offline = server.device("offline");
+    let shorts = offline.shorts();
+    let mut seen = std::collections::HashSet::new();
+    while let Some(passage) = shorts.next().unwrap() {
+        assert!(passage.part < 6);
+        assert!(seen.insert((passage.book.id, passage.part, passage.paragraph)));
+    }
+    assert!(seen.len() > 100, "{}", seen.len());
+}
+
+#[test]
+fn shorts_continue_after_a_lost_connection() {
+    let mut server = Server::new("lost");
+    let id = publish(&server, "author");
+    let phone = server.device("phone");
+    phone.refresh().unwrap();
+    server.stop();
+    let shorts = phone.shorts();
+    let mut passages = 0;
+    let lost = loop {
+        match shorts.next() {
+            Ok(Some(passage)) => {
+                assert_ne!(passage.book.id, id);
+                passages += 1;
+            }
+            result => break result,
+        }
+    };
+    assert!(matches!(lost, Err(EngineError::Offline)));
+    assert!(passages > 100);
+    server.start();
+    assert_eq!(shorts.next().unwrap().unwrap().book.id, id);
+}
+
+#[test]
 fn built_in_books_need_no_connection() {
     let server = Server::new("originals");
     let dir = server.dir.join("alone").to_str().unwrap().to_owned();

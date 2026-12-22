@@ -165,7 +165,7 @@ struct SubmitButton: View {
   }
 }
 
-private struct PolicyView: View {
+struct PolicyView: View {
   @Environment(Model.self) private var model
 
   var body: some View {

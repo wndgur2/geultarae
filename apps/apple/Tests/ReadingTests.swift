@@ -52,9 +52,57 @@ final class ReadingTests: XCTestCase {
     capture("account")
   }
 
+  func testShortsOpenTheBookAtThePassage() {
+    let tab = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == '쇼츠' OR title == '쇼츠'")
+    ).firstMatch
+    XCTAssertTrue(tab.waitForExistence(timeout: 30))
+    press(tab)
+    let quote = element("passage-0")
+    XCTAssertTrue(quote.waitForExistence(timeout: 20), app.debugDescription)
+    capture("shorts")
+    let words = letters(text(quote)).prefix(6)
+    XCTAssertFalse(words.isEmpty)
+    #if os(macOS)
+      press(app.buttons["next-passage"].firstMatch)
+      wait(for: [expectation { self.element("passage-1").isHittable }], timeout: 10)
+      app.typeKeyIfPossible(.upArrow)
+      wait(for: [expectation { self.element("passage-0").isHittable }], timeout: 10)
+    #else
+      app.swipeUp()
+      wait(for: [expectation { self.element("passage-1").isHittable }], timeout: 10)
+      capture("shorts-next")
+      app.swipeDown()
+      wait(for: [expectation { self.element("passage-0").isHittable }], timeout: 10)
+    #endif
+    press(app.buttons["read-0"].firstMatch)
+    let page = element("page")
+    XCTAssertTrue(page.waitForExistence(timeout: 20))
+    let pages = app.descendants(matching: .any).matching(identifier: "page")
+    let shown = (0..<pages.count).map { text(pages.element(boundBy: $0)) }.joined()
+    XCTAssertTrue(letters(shown).contains(words), "\(words) is not in \(shown)")
+    capture("passage")
+  }
+
+  func testSettings() {
+    let settings = element("settings")
+    XCTAssertTrue(settings.waitForExistence(timeout: 30))
+    #if os(iOS)
+      press(settings)
+    #else
+      app.typeKey(",", modifierFlags: .command)
+    #endif
+    XCTAssertTrue(element("theme").waitForExistence(timeout: 10), app.debugDescription)
+    capture("settings")
+    press(app.descendants(matching: .any).matching(NSPredicate(format: "label == '어둡게'")).firstMatch)
+    capture("settings-dark")
+    press(app.descendants(matching: .any).matching(NSPredicate(format: "label == '자동'")).firstMatch)
+  }
+
   private func element(_ id: String) -> XCUIElement {
     app.descendants(matching: .any)[id].firstMatch
   }
+  private func letters(_ text: String) -> String { text.filter { !$0.isWhitespace } }
   private func status() -> String {
     text(app.staticTexts["status"].firstMatch)
   }

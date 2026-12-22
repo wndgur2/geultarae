@@ -4,7 +4,7 @@ iOS, Mac, Android 앱입니다. 세 앱은 Rust 엔진 하나를 공유하고 �
 
 | 폴더 | 내용 |
 | --- | --- |
-| `engine` | 도서 목록과 검색, 추천, 로그인, 읽던 위치 동기화, 오프라인 보관 |
+| `engine` | 도서 목록과 검색, 추천, 쇼츠 대목 고르기, 로그인, 읽던 위치 동기화, 오프라인 보관 |
 | `apple` | iOS와 Mac이 함께 쓰는 SwiftUI 화면 |
 | `android` | Jetpack Compose 화면 |
 
@@ -13,7 +13,7 @@ iOS, Mac, Android 앱입니다. 세 앱은 Rust 엔진 하나를 공유하고 �
 ## 엔진이 지키는 것
 
 - 기본 도서 9권은 `public/books`에서 가져와 앱에 넣으므로 인터넷 없이 읽을 수 있습니다. 목록은 `originals.json`에 있습니다. `public/originals.js`나 작가 소개를 바꾸면 `node apps/engine/originals.mjs > apps/engine/originals.json`을 실행하세요.
-- 추천은 `public/recommend.js`와 같은 결과를 냅니다. 한쪽만 바꾸면 `tests/parity.rs`가 실패합니다.
+- 추천은 `public/recommend.js`와 같은 결과를 냅니다. 쇼츠에 나올 수 있는 대목도 `public/passages.js`와 같습니다. 한쪽만 바꾸면 `tests/parity.rs`가 실패합니다.
 - 책을 열면 남은 부분도 내려받습니다. 서버에서 공개 중지되거나 삭제된 책은 다음에 온라인으로 열 때 기기에서도 지웁니다.
 - 오프라인에서 넘긴 위치는 기기에 두었다가 다시 연결되면 보냅니다. 그 사이 다른 기기에서 더 읽었다면 그 위치를 따릅니다.
 

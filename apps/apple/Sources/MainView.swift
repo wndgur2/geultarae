@@ -31,26 +31,51 @@ extension Feed: CaseIterable {
 }
 
 struct MainView: View {
+  private enum Screen: Hashable {
+    case feed(Feed)
+    case shorts
+    /// History and library together, because an iPhone has room for five tabs.
+    case shelf
+  }
+
   @Environment(Model.self) private var model
   @Environment(\.scenePhase) private var phase
-  @State private var feed = Feed.home
+  @AppStorage("theme") private var theme = Theme.automatic
+  @State private var screen = Screen.feed(.home)
+  @State private var beforeShorts = Screen.feed(.home)
+  @State private var shelf = Feed.history
   @State private var reading: Reading?
   #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    private let isPhone = false
+  #else
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
+    private var isPhone: Bool { width == .compact || height == .compact }
   #endif
 
   var body: some View {
     @Bindable var model = model
-    TabView(selection: $feed) {
-      ForEach(Feed.allCases, id: \.self) { feed in
-        Tab(feed.title, systemImage: feed.symbol, value: feed) {
-          NavigationStack {
-            FeedView(feed: feed)
-              .navigationDestination(for: AuthorLink.self) { AuthorView(id: $0.id) }
-          }
+    TabView(selection: $screen) {
+      tab(.home)
+      Tab("쇼츠", systemImage: "square.stack", value: Screen.shorts) {
+        stack { ShortsView(fillsScreen: isPhone) { screen = beforeShorts } }
+      }
+      tab(.latest)
+      tab(.following)
+      if isPhone {
+        Tab("서재", systemImage: "books.vertical", value: Screen.shelf) {
+          stack { FeedView(feed: shelf, shelf: $shelf) }
         }
+      } else {
+        tab(.history)
+        tab(.library)
       }
     }
+    .onChange(of: screen) { old, new in
+      if new == .shorts { beforeShorts = old }
+    }
+    .onChange(of: isPhone) { screen = moved(screen) }
     .tabViewStyle(.sidebarAdaptable)
     .tint(.brand)
     .environment(\.openBook, OpenBook(action: open))
@@ -73,12 +98,37 @@ struct MainView: View {
       if BookFont.isReady { model.changed() }
     }
     .onChange(of: phase, initial: true) {
+      theme.apply()
       if phase == .active { Task { await model.refresh() } }
+    }
+    .onChange(of: theme) { theme.apply() }
+  }
+
+  private func tab(_ feed: Feed) -> some TabContent<Screen> {
+    Tab(feed.title, systemImage: feed.symbol, value: Screen.feed(feed)) {
+      stack { FeedView(feed: feed) }
     }
   }
 
-  private func open(_ book: String, _ list: [String]) {
-    let reading = Reading(id: .init(book: book, list: list))
+  private func stack<Content: View>(_ content: () -> Content) -> some View {
+    NavigationStack {
+      content().navigationDestination(for: AuthorLink.self) { AuthorView(id: $0.id) }
+    }
+  }
+
+  /// The same screen after the tabs changed with the size of the window.
+  private func moved(_ screen: Screen) -> Screen {
+    switch screen {
+    case .feed(.history) where isPhone, .feed(.library) where isPhone:
+      if case .feed(let feed) = screen { shelf = feed }
+      return .shelf
+    case .shelf where !isPhone: return .feed(shelf)
+    default: return screen
+    }
+  }
+
+  private func open(_ id: Reading.ID) {
+    let reading = Reading(id: id)
     #if os(macOS)
       openWindow(id: "reader", value: reading.id)
     #else
@@ -87,10 +137,19 @@ struct MainView: View {
   }
 }
 
-/// Opens a book, given the list it was chosen from.
 struct OpenBook {
-  var action: (String, [String]) -> Void = { _, _ in }
-  func callAsFunction(_ book: String, from list: [Book]) { action(book, list.map(\.id)) }
+  var action: (Reading.ID) -> Void = { _ in }
+
+  /// Opens a book, given the list it was chosen from.
+  func callAsFunction(_ book: String, from list: [Book]) {
+    action(.init(book: book, list: list.map(\.id)))
+  }
+
+  /// Opens a book at a passage, but never loses the place of one being read.
+  func callAsFunction(_ passage: Passage, isBeingRead: Bool) {
+    let place = Reading.Place(part: passage.part, paragraph: passage.paragraph)
+    action(.init(book: passage.book.id, list: [], place: isBeingRead ? nil : place))
+  }
 }
 extension EnvironmentValues {
   @Entry var openBook = OpenBook()
