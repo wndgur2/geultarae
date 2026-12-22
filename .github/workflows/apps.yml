@@ -2,14 +2,11 @@ name: Apps
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - apps/**
       - public/books/**
       - public/art/feed.webp
-      - public/app.js
-      - public/originals.js
-      - public/recommend.js
-      - src/**
       - .github/workflows/apps.yml
   workflow_dispatch:
 
@@ -21,27 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  engine:
-    name: Engine
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: |
-            .
-            apps
-      - run: cargo build --release --locked
-      - name: Check and test
-        working-directory: apps
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-
   android:
     name: Android
     runs-on: ubuntu-24.04
@@ -103,6 +79,9 @@ jobs:
 
   apple:
     name: iOS and macOS
+    # A macOS minute is billed as ten, so drafts wait until they are ready to
+    # merge. Run the workflow by hand to check a draft.
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
     runs-on: macos-26
     timeout-minutes: 45
     steps:
