@@ -267,6 +267,7 @@ private fun BookCard(
         book.progress != null -> "이어 읽기"
         else -> "${book.minutes}분"
     }
+    val views = book.views?.let { "조회 $it" }
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.bodySmall
     Column {
@@ -274,7 +275,8 @@ private fun BookCard(
             Modifier
                 .testTag("book-${book.id}")
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${book.title}, ${book.author}, $status"
+                    contentDescription =
+                        listOfNotNull(book.title, book.author, status, views).joinToString()
                 }
                 .combinedClickable(onLongClick = { menu = true }, onClick = open),
         ) {
@@ -323,6 +325,8 @@ private fun BookCard(
                 )
             }
         }
+        // Next to a long status, it would leave no room for the author.
+        if (views != null) Text(views, style = small, color = faint)
         book.reason?.let { Text(it, style = small, color = MaterialTheme.colorScheme.primary) }
     }
 }

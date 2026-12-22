@@ -17,6 +17,11 @@ export const intro = (b) =>
   (b.text || b.excerpt || b.description || "").replace(/\s+/g, " ").trim();
 export const hueOf = (b) =>
   Array.from(b.author).reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 360, 0);
+// Fast to scan: exact up to 9,999, then like 1.2만.
+export const countOf = (n) =>
+  n < 10000
+    ? n.toLocaleString("ko")
+    : (Math.floor(n / 1000) / 10).toLocaleString("ko") + "만";
 export function coverOf(b, el) {
   const thumb = el("span", "", "visual");
   if (b.tile !== undefined) {
@@ -44,7 +49,10 @@ export function coverOf(b, el) {
   }
   return thumb;
 }
-export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
+export function feedItem(
+  b,
+  { el, openBook, mark, ls, clearHistory, reason, views },
+) {
   const group = el("div", "", "entry"),
     read = el("button", "", "card");
   const thumb = coverOf(b, el);
@@ -59,6 +67,11 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
   link.href = "#author/" + b.authorId;
   link.setAttribute("aria-label", b.author + " 작가 프로필");
   author.append(link, el("span", b.genre, "category"), duration);
+  if (views) {
+    const count = el("span", "조회 " + countOf(views), "views");
+    count.title = "책을 연 독자 수 · 같은 독자는 하루에 한 번만 셉니다";
+    author.append(count);
+  }
   if (ls[b.id]) {
     const [part, offset, state] = JSON.parse(ls[b.id]);
     const fraction = (part + offset) / b.count;

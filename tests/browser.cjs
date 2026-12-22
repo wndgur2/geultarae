@@ -123,6 +123,8 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#toc"), "9");
     await click("#reader [data-close]");
     await p.waitForFunction(() => !history.state?.reading);
+    // Opened three times so far, by the same reader.
+    assert.equal(await p.innerText(".entry .views"), "조회 1");
     await click(".entry .bookmark");
     await click('a[href="#home"]');
     await p.waitForFunction(
