@@ -17,8 +17,11 @@ final class PublishingTests: AppTests {
     press(reveal("submit"))
     let manuscript = element("manuscript")
     XCTAssertTrue(manuscript.waitForExistence(timeout: 20), app.debugDescription)
+    capture("editor")
     press(manuscript)
-    XCTAssertTrue(app.textFields["title"].firstMatch.waitForExistence(timeout: 20))
+    let titled = app.textFields["title"].firstMatch.waitForExistence(timeout: 20)
+    capture("manuscript")
+    XCTAssertTrue(titled, app.debugDescription)
     type("tester\n", into: "author")
     capture("publish")
     turnOn("rights")
@@ -76,7 +79,8 @@ final class PublishingTests: AppTests {
       press(toggle)
     #endif
     let isOn = expectation {
-      "\(self.element(id).value ?? "")" == "1"
+      let toggle = self.element(id)
+      return toggle.exists && "\(toggle.value ?? "")" == "1"
     }
     XCTAssertEqual(XCTWaiter.wait(for: [isOn], timeout: 10), .completed, app.debugDescription)
   }
