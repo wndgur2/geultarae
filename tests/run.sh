@@ -24,6 +24,7 @@ start
 node tests/burst.mjs
 node tests/api.mjs
 node tests/mcp.mjs
+node tests/authorize.cjs
 node tests/browser.cjs
 node tests/shorts.cjs
 node tests/move.cjs
