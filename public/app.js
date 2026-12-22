@@ -971,7 +971,6 @@ form.onsubmit = async (e) => {
       id: editing?.id || draft.id,
       cover: picture,
       rights: $("#rights").checked,
-      ai: $("#ai").checked,
     };
     for (const k of ["title", "genre", "author", "description"])
       v[k] = form.elements[k].value;
@@ -1260,7 +1259,6 @@ async function account() {
         $(".rights").hidden = true;
         for (const k of ["title", "author", "description", "genre"])
           form.elements[k].value = b[k];
-        $("#ai").checked = b.ai === true;
         if (b.image) {
           cover.style.backgroundImage = "url(/data/" + b.id + "/cover.jpg)";
           cover.style.color = "transparent";

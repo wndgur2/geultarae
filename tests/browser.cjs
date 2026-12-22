@@ -188,8 +188,6 @@ const { chromium } = require("playwright-core"),
     await fill("[name=author]", name);
     await p.setInputFiles("#photo", "tests/fixtures/cover.webp");
     await p.check("#rights");
-    assert.equal(await p.isChecked("#ai"), false);
-    await p.check("#ai");
     await p.waitForTimeout(300);
     await p.screenshot({ path: "work/editor.png" });
     await btn("무료로 출판하기");
@@ -258,7 +256,6 @@ const { chromium } = require("playwright-core"),
     await p.keyboard.press("Escape");
     await click("#account");
     await btn("정보 수정");
-    assert.equal(await p.isChecked("#ai"), true);
     await fill("[name=title]", "두 번째 제목");
     await btn("변경 사항 저장");
     await p.waitForSelector("#editor", { state: "hidden" });

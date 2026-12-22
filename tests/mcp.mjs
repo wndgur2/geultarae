@@ -140,7 +140,7 @@ for (const part of [0, 11, -1, 1.5, "1"])
 await tool("get_book", { id: "../main" }, true);
 await tool("read_book", {}, true);
 
-// Uploaded books stay closed until the author opens them
+// Uploaded books
 let cookie = "";
 async function api(path, data, headers = {}) {
   const response = await fetch(base + "/api/" + path, {
@@ -168,27 +168,15 @@ const meta = {
   rights: true,
 };
 await api("publish", meta);
-const everything = async () =>
+const found =
   (await tool("search_books", { query: "연결 시험" })) +
   (await tool("get_book", { id }));
-const closed = await everything();
-assert.match(closed, /《연결 시험》 시험 작가/);
-for (const hidden of [secret, "짧은 소개", "다음 (part 2)"])
-  assert.ok(!closed.includes(hidden), hidden);
-assert.match(await tool("search_books", { query: "봉투 열쇠" }), /없어요/);
-const denied = await tool("read_book", { id }, true);
-assert.ok(denied.includes("#read/" + id) && !denied.includes(secret));
-await api("edit", { ...meta, ai: true });
-const opened = await everything();
-assert.match(opened, /짧은 소개/);
-assert.match(opened, /다음 \(part 2\)/);
+assert.match(found, /《연결 시험》 시험 작가/);
+assert.match(found, /짧은 소개/);
+assert.match(found, /다음 \(part 2\)/);
+assert.match(await tool("search_books", { query: "봉투 열쇠" }), /연결 시험/);
 assert.ok((await tool("read_book", { id })).includes(secret));
 assert.match(await tool("read_book", { id, part: 2 }), /마지막[^]*끝\./);
-// An app without the checkbox must not change the answer.
-await api("edit", meta);
-assert.ok((await tool("read_book", { id })).includes(secret));
-await api("edit", { ...meta, ai: false });
-await tool("read_book", { id }, true);
 await api("delete-account", { confirm: "mcp_author", password });
 await tool("get_book", { id }, true);
 console.log("MCP OK");

@@ -248,17 +248,7 @@ article h2 {
   margin-bottom: 18px;
   font-weight: 500;
 }
-#editor .rights:has(small) {
-  align-items: flex-start;
-}
-#editor .rights small {
-  display: block;
-  margin-top: 4px;
-  font-weight: 400;
-  color: var(--ds-ink-2);
-}
-#rights,
-#ai {
+#rights {
   accent-color: var(--ds-accent);
   width: 20px;
   height: 20px;
