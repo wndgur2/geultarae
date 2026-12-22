@@ -152,6 +152,15 @@ const { chromium } = require("playwright-core"),
     await p.selectOption("#theme", "light");
     const name = "test" + Date.now(),
       password = "example-test-1234";
+    await click("#account");
+    const field = await p.locator("#panel [name=name]").boundingBox();
+    await p.mouse.move(field.x + 20, field.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(10, 10);
+    await p.mouse.up();
+    assert.ok(await p.isVisible("#panel"), "Drag out of a field keeps login");
+    await p.mouse.click(10, 10);
+    await p.waitForSelector("#panel", { state: "hidden" });
     await click("#publish");
     await btn("회원가입");
     await fill("#panel input[name=name]", name);
@@ -162,6 +171,9 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector("#panel code");
     const code = await p.innerText("#panel code");
     assert.equal(code.length, 32);
+    await p.mouse.click(10, 10);
+    await p.waitForTimeout(300);
+    assert.ok(await p.isVisible("#panel"), "Recovery code stays open");
     await btn("보관했어요");
     const pdfPage = await b.newPage();
     await pdfPage.setContent(
