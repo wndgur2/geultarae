@@ -275,28 +275,28 @@ private fun BookCard(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                book.author,
-                Modifier
-                    .weight(1f, fill = false)
-                    .then(
-                        if (showAuthor == null) Modifier
-                        else Modifier.clickable { showAuthor(book.authorId) },
-                    )
-                    .padding(vertical = 12.dp),
-                style = small,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(status, Modifier.padding(start = 8.dp), style = small, color = faint, maxLines = 1)
-            Box(Modifier.weight(1f), Alignment.CenterEnd) {
-                IconButton({ model.toggleSaved(book) }) {
-                    Icon(
-                        if (book.saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                        if (book.saved) "저장 취소" else "나중에 읽기",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    book.author,
+                    Modifier
+                        .weight(1f, fill = false)
+                        .then(
+                            if (showAuthor == null) Modifier
+                            else Modifier.clickable { showAuthor(book.authorId) },
+                        )
+                        .padding(vertical = 12.dp),
+                    style = small,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(status, Modifier.padding(start = 8.dp), style = small, color = faint, maxLines = 1)
+            }
+            IconButton({ model.toggleSaved(book) }) {
+                Icon(
+                    if (book.saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                    if (book.saved) "저장 취소" else "나중에 읽기",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
         }
         book.reason?.let { Text(it, style = small, color = MaterialTheme.colorScheme.primary) }

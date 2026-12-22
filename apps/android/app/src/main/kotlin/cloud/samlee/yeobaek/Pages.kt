@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
@@ -47,14 +48,17 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
     fun pageAt(character: Int) = pages.indexOfLast { it.character <= character }.coerceAtLeast(0)
 }
 
+/** By default, the first and last line of every paragraph lose their spacing. */
+private val FULL_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
 private fun compose(part: Part, size: Float): AnnotatedString = buildAnnotatedString {
     fun add(text: String, scale: Float = 1f, weight: FontWeight = FontWeight.Normal, after: Float) {
         val line = if (weight == FontWeight.Bold) 1.5f else 1.9f
-        withStyle(ParagraphStyle(lineHeight = (size * scale * line).sp)) {
+        withStyle(ParagraphStyle(lineHeight = (size * scale * line).sp, lineHeightStyle = FULL_LINES)) {
             withStyle(SpanStyle(fontSize = (size * scale).sp, fontWeight = weight)) { append(text) }
         }
         // An empty line of its own height separates paragraphs.
-        withStyle(ParagraphStyle(lineHeight = (size * after).sp)) {
+        withStyle(ParagraphStyle(lineHeight = (size * after).sp, lineHeightStyle = FULL_LINES)) {
             withStyle(SpanStyle(fontSize = (size * after / 2).sp)) { append(" ") }
         }
     }
