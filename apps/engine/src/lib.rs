@@ -27,7 +27,7 @@ use store::Store;
 
 uniffi::setup_scaffolding!();
 
-const SITE: &str = "https://yeobaek.sam-lee.cloud";
+const SITE: &str = "https://geultarae.sam-lee.cloud";
 const GENRES: [&str; 6] = ["소설", "에세이", "인문", "자기계발", "여행", "기타"];
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]

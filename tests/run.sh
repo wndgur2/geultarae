@@ -26,6 +26,7 @@ node tests/api.mjs
 node tests/mcp.mjs
 node tests/browser.cjs
 node tests/shorts.cjs
+node tests/move.cjs
 kill "$server";wait "$server" || true
 mkdir "$YB_DATA/restore"
 cp "$YB_DATA/snapshot.db" "$YB_DATA/restore/yeobaek.sqlite3"
