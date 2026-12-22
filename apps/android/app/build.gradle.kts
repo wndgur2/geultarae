@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "cloud.samlee.yeobaek"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "cloud.samlee.yeobaek"
@@ -27,7 +28,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro")
         }
     }
-    sourceSets["main"].assets.srcDir("../../../public/art")
+    sourceSets["main"].assets.directories.add("../../../public/art")
 }
 
 dependencies {

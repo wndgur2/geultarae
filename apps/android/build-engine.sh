@@ -21,10 +21,8 @@ for abi in "$@"; do
   rustup target add "$target"
   name=${target//-/_}
   upper=$(tr a-z A-Z <<<"$name")
-  # Android 15 devices can use 16 KB memory pages.
   env "CC_$name=$tools/${target}28-clang" "AR_$name=$tools/llvm-ar" \
     "CARGO_TARGET_${upper}_LINKER=$tools/${target}28-clang" \
-    "CARGO_TARGET_${upper}_RUSTFLAGS=-Clink-arg=-Wl,-z,max-page-size=16384" \
     cargo build --locked --release -p yeobaek-engine --target "$target"
   mkdir -p "$libraries/$abi"
   cp "target/$target/release/libyeobaek_engine.so" "$libraries/$abi/"

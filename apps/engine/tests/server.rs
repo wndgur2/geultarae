@@ -11,7 +11,10 @@ use std::{
 };
 use yeobaek_engine::{Engine, EngineError, Feed};
 
-const PASSWORD: &str = "only-for-tests-741";
+/// Accounts exist only on the server that each test starts.
+fn password() -> String {
+    format!("only-for-tests-{}", std::process::id())
+}
 
 fn wait(what: &str, mut done: impl FnMut() -> bool) {
     let start = Instant::now();
@@ -99,7 +102,7 @@ fn publish(server: &Server, name: &str) -> String {
             serde_json::from_str(&reply.body_mut().read_to_string().unwrap()).unwrap();
         (value, cookie.unwrap_or_default())
     };
-    let user = json!({"name":name,"password":PASSWORD});
+    let user = json!({"name":name,"password":password()});
     let (_, cookie) = post("signup", "", "", user.to_string());
     let text = format!("# 하나\n{}\n# 둘\n끝", "한글 문장입니다.\n".repeat(20000));
     let id = post("import", &cookie, "md", text).0["id"].clone();
@@ -168,9 +171,9 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 fn offline_positions_reach_other_devices_without_undoing_theirs() {
     let mut server = Server::new("positions");
     let (phone, mac) = (server.device("phone"), server.device("mac"));
-    let code = phone.sign_up("reader".into(), PASSWORD.into()).unwrap();
+    let code = phone.sign_up("reader".into(), password()).unwrap();
     assert_eq!(code.len(), 32);
-    mac.log_in("Reader".into(), PASSWORD.into()).unwrap();
+    mac.log_in("Reader".into(), password()).unwrap();
     assert_eq!(mac.account().name.as_deref(), Some("reader"));
     phone.turn("s0".into(), 1, 0.5);
     phone.set_saved("s0".into(), true);
@@ -221,7 +224,7 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     phone.turn("s2".into(), 1, 0.0);
     phone.follow("s3".into(), true).unwrap();
     assert_eq!(ids(&phone, Feed::Following), ["s3"]);
-    let code = phone.sign_up("reader".into(), PASSWORD.into()).unwrap();
+    let code = phone.sign_up("reader".into(), password()).unwrap();
     assert!(ids(&phone, Feed::History).is_empty());
     phone.follow("s4".into(), true).unwrap();
     phone.refresh().unwrap();
@@ -237,7 +240,7 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
         wrong.unwrap_err().to_string(),
         "아이디와 인증 정보를 확인해 주세요."
     );
-    let password = "another-password-741".to_owned();
+    let password = password() + "-new";
     phone
         .recover("reader".into(), code, password.clone())
         .unwrap();

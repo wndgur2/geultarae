@@ -208,10 +208,10 @@ impl Engine {
         GENRES.map(String::from).to_vec()
     }
 
-    pub fn feed(&self, tab: Feed, genre: Option<String>, query: String) -> Vec<Book> {
+    pub fn feed(&self, feed: Feed, genre: Option<String>, query: String) -> Vec<Book> {
         let state = &mut *lock(&self.state);
         let query = query.trim().to_lowercase();
-        if tab == Feed::Home && genre.is_none() && query.is_empty() {
+        if feed == Feed::Home && genre.is_none() && query.is_empty() {
             let picks = state.picks();
             return recommend::home(&state.books, &ORIGINALS, &picks)
                 .into_iter()
@@ -227,7 +227,7 @@ impl Engine {
         let item = |book: &Listing| state.shelf.items.get(&book.id);
         let mut books: Vec<_> = state
             .all()
-            .filter(|book| match tab {
+            .filter(|book| match feed {
                 Feed::Home | Feed::Latest => true,
                 Feed::Following => state.shelf.following.contains(&book.author_id),
                 Feed::History => item(book).is_some_and(|item| item.pos.is_some()),
@@ -245,7 +245,7 @@ impl Engine {
                 query.is_empty() || text.to_lowercase().contains(&query)
             })
             .collect();
-        match tab {
+        match feed {
             Feed::Latest | Feed::Following => {
                 books.sort_by_key(|book| std::cmp::Reverse(book.created))
             }

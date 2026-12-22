@@ -29,7 +29,7 @@ xcodegen generate --spec apps/apple/project.yml
 open apps/apple/Yeobaek.xcodeproj
 ```
 
-**Android** (Android SDK 37.1, NDK, JDK 17)
+**Android** (Android SDK 37.1, NDK 29.0.14206865, JDK 17)
 
 ```sh
 cd apps/android && ./gradlew installDebug
