@@ -30,7 +30,12 @@ final class PublishingTests: AppTests {
     capture("publish-ready")
     press(reveal("submit"))
     wait(for: [expectation { !self.element("manuscript").exists }], timeout: 20)
-    let seen = app.buttons["확인"].firstMatch
+    #if os(iOS)
+      let seen = app.alerts.buttons["확인"].firstMatch
+    #else
+      // The Touch Bar has the same button, which can't be clicked.
+      let seen = app.sheets.buttons["확인"].firstMatch
+    #endif
     XCTAssertTrue(seen.waitForExistence(timeout: 20), app.debugDescription)
     press(seen)
     wait(for: [expectation { !seen.exists }], timeout: 10)
