@@ -83,7 +83,10 @@ jobs:
           profile: pixel_7
           working-directory: apps/android
           emulator-boot-timeout: 300
-          script: ./gradlew --console=plain connectedDebugAndroidTest
+          script: ./gradlew --console=plain connectedDebugAndroidTest || { adb logcat -d -b crash; exit 1; }
+      - name: Show test results
+        if: failure()
+        run: find apps/android/app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +
       - name: Build for release
         if: success() || failure()
         working-directory: apps/android
@@ -91,6 +94,7 @@ jobs:
       - name: Show screenshots (temporary)
         if: always()
         run: |
+          sudo apt-get install -yqq imagemagick >/dev/null
           find apps/android/app/build/outputs -name '*.png' | while read -r f; do
             convert "$f" -resize 420x -quality 60 /tmp/s.jpg && echo "SHOT $(basename "$f")" && base64 -w 2000 /tmp/s.jpg && echo SHOTEND
           done
