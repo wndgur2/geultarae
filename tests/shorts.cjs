@@ -35,13 +35,14 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector(".short >> nth=3", { state: "attached" });
     for (const [width, height] of [
       [320, 568],
+      [375, 667],
       [390, 844],
       [768, 1024],
       [1360, 800],
     ]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(100);
-      const problems = await p.evaluate(() => {
+      const problems = await p.evaluate(async () => {
         const box = document.querySelector("#shorts");
         const out = [];
         if (document.documentElement.scrollWidth !== innerWidth)
@@ -53,6 +54,21 @@ const { chromium } = require("playwright-core"),
             out.push("slide height");
           if (s.scrollHeight > s.clientHeight + 1) out.push("clipped passage");
         }
+        // Every bundled passage has to fit, not only the ones shown now.
+        const { passagesOf } = await import("/passages.js");
+        const slide = box.querySelector(".short"),
+          quote = slide.querySelector("blockquote"),
+          shown = quote.textContent;
+        for (let i = 0; i < 9; i++) {
+          const { default: text } = await import(`/books/s${i}.js`);
+          for (const part of text.trim().split(/^# /m).slice(1))
+            for (const x of passagesOf(part.slice(part.indexOf("\n") + 1))) {
+              quote.textContent = x.text;
+              if (slide.scrollHeight > slide.clientHeight + 1)
+                out.push(`s${i} does not fit: ${x.text}`);
+            }
+        }
+        quote.textContent = shown;
         return out;
       });
       assert.deepEqual(problems, [], width + "x" + height);

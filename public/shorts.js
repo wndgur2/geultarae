@@ -1,5 +1,5 @@
 import { passagesOf, passageStream } from "./passages.js";
-import { coverOf, sizeOf } from "./feed.js";
+import { coverOf, hueOf, sizeOf } from "./feed.js";
 
 export function createShorts(box, deps) {
   const { el, icon, mark, load, order, read, share, inProgress } = deps;
@@ -17,13 +17,7 @@ export function createShorts(box, deps) {
     const { book: b, text } = item;
     const node = el("section", "", "short");
     node.setAttribute("aria-label", b.title + "의 한 대목");
-    const art = el("div", "", "shortArt");
-    if (b.tile !== undefined) {
-      const scene = el("div", "", "shortScene");
-      scene.style.backgroundPosition =
-        (b.tile % 3) * 50 + "% " + Math.floor(b.tile / 3) * 50 + "%";
-      art.append(scene);
-    } else art.append(coverOf(b, el));
+    node.style.setProperty("--hue", hueOf(b));
     const quote = el("blockquote", text);
 
     const about = el("div", "", "shortAbout");
@@ -43,13 +37,11 @@ export function createShorts(box, deps) {
     link.innerHTML = icon("share");
     link.setAttribute("aria-label", "이 대목 링크 복사");
     link.onclick = () => share(item);
-    about.append(book, link, save);
+    about.append(coverOf(b, el), book, link, save);
 
     const open = el("button", "", "ds-btn ds-btn--primary shortRead");
     open.onclick = () => read(item);
-    const body = el("div", "", "shortBody");
-    body.append(quote, about, open);
-    node.append(art, body);
+    node.append(quote, about, open);
     const update = () => {
       mark(save, b);
       open.textContent = inProgress(b) ? "이어 읽기" : "여기서부터 읽기";

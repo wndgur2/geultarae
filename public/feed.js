@@ -15,12 +15,10 @@ export function view() {
 export const sizeOf = (b) => b.chars || b.text?.length || 0;
 export const intro = (b) =>
   (b.text || b.excerpt || b.description || "").replace(/\s+/g, " ").trim();
+export const hueOf = (b) =>
+  Array.from(b.author).reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 360, 0);
 export function coverOf(b, el) {
   const thumb = el("span", "", "visual");
-  const hue = Array.from(b.author).reduce(
-    (h, ch) => (h * 31 + ch.codePointAt(0)) % 360,
-    0,
-  );
   if (b.tile !== undefined) {
     thumb.classList.add("scene", b.id);
     thumb.style.backgroundPosition =
@@ -33,7 +31,7 @@ export function coverOf(b, el) {
     thumb.append(image);
   } else {
     thumb.classList.add("typographic");
-    thumb.style.setProperty("--hue", hue);
+    thumb.style.setProperty("--hue", hueOf(b));
   }
   if (!b.image) {
     const label = el("span", "", "coverType");
