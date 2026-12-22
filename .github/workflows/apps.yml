@@ -83,7 +83,8 @@ jobs:
           profile: pixel_7
           working-directory: apps/android
           emulator-boot-timeout: 300
-          script: ./gradlew --console=plain connectedDebugAndroidTest || { adb logcat -d -b crash; exit 1; }
+          ram-size: 4096M
+          script: ./test-in-emulator.sh
       - name: Show test results
         if: failure()
         run: find apps/android/app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +
