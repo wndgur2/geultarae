@@ -114,7 +114,8 @@ struct ShortsView: View {
     }
     .scrollTargetBehavior(.paging)
     .scrollPosition(id: $position)
-    .scrollIndicators(.hidden)
+    // `hidden` still shows them to someone with a mouse.
+    .scrollIndicators(.never)
   }
 
   private func hue(_ n: Int) -> UInt32? {

@@ -148,12 +148,6 @@ jobs:
             xcrun xcresulttool get test-results summary --path build/$device.xcresult || true
             xcrun xcresulttool export attachments --path build/$device.xcresult --output-path build/shots/$device || true
           done
-      - name: Show screenshots (temporary)
-        if: always()
-        run: |
-          find apps/apple/build/shots -name '*.png' | while read -r f; do
-            sips -s format jpeg -s formatOptions 50 --resampleWidth $([[ $f == *mac* ]] && echo 900 || echo 420) "$f" --out /tmp/s.jpg >/dev/null && echo "SHOT $f" && base64 -b 2000 -i /tmp/s.jpg && echo SHOTEND
-          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
