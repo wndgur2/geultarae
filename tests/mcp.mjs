@@ -172,13 +172,16 @@ const everything = async () =>
   (await tool("search_books", { query: "연결 시험" })) +
   (await tool("get_book", { id }));
 const closed = await everything();
-assert.match(closed, /짧은 소개/);
-assert.match(closed, /다음 \(part 2\)/);
-assert.ok(!closed.includes(secret));
+assert.match(closed, /《연결 시험》 시험 작가/);
+for (const hidden of [secret, "짧은 소개", "다음 (part 2)"])
+  assert.ok(!closed.includes(hidden), hidden);
 assert.match(await tool("search_books", { query: "봉투 열쇠" }), /없어요/);
 const denied = await tool("read_book", { id }, true);
 assert.ok(denied.includes("#read/" + id) && !denied.includes(secret));
 await api("edit", { ...meta, ai: true });
+const opened = await everything();
+assert.match(opened, /짧은 소개/);
+assert.match(opened, /다음 \(part 2\)/);
 assert.ok((await tool("read_book", { id })).includes(secret));
 assert.match(await tool("read_book", { id, part: 2 }), /마지막[^]*끝\./);
 // An app without the checkbox must not change the answer.
