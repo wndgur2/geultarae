@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,6 +62,19 @@ class ReadingTest {
         screen.onNodeWithTag("name").assertIsDisplayed()
         screen.onNodeWithTag("submit").assertIsNotEnabled()
         capture("account")
+    }
+
+    @Test
+    fun signingUpNeedsBothConsents() {
+        screen.onNodeWithTag("account").performClick()
+        screen.onNodeWithText("회원가입").performClick()
+        screen.onNodeWithTag("name").performTextInput("reader")
+        screen.onNodeWithTag("password").performTextInput("only-for-tests")
+        screen.onNodeWithTag("만 14세 이상이에요.").performScrollTo().performClick()
+        screen.onNodeWithTag("submit").assertIsNotEnabled()
+        screen.onNodeWithTag("이용약관에 동의해요.").performScrollTo().performClick()
+        screen.onNodeWithTag("submit").assertIsEnabled()
+        capture("signup")
     }
 
     private fun description(tag: String): String =

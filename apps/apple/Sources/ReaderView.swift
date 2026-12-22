@@ -358,6 +358,8 @@ struct ReportView: View {
             dismiss()
           }
         }
+        Link("신고 처리 절차 보기", destination: URL(string: model.engine.copyrightLink())!)
+          .foregroundStyle(Color.brand)
       }
       .formStyle(.grouped)
       .navigationTitle("《\(title)》 신고")
