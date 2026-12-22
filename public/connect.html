@@ -2,10 +2,10 @@
 <html lang="ko">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AI에서 글타래 읽기 · 글타래</title>
+  <title>AI에서 읽고 쓰기 · 글타래</title>
   <meta
     name="description"
-    content="Claude와 ChatGPT에서 글타래의 책을 찾고 읽는 방법을 안내합니다."
+    content="Claude와 ChatGPT에서 글타래의 책을 읽고 내 글을 공개하는 방법을 안내합니다."
   />
   <link rel="icon" href="/mark.svg" />
   <link rel="stylesheet" href="/ikki/ds.min.css" />
@@ -15,10 +15,11 @@
   <script type="module" src="/connect.js"></script>
   <main class="connect">
     <a href="/">← 글타래</a>
-    <h1>AI에서 글타래 읽기</h1>
+    <h1>AI에서 읽고 쓰기</h1>
     <p>
-      쓰고 있는 AI에 아래 주소를 연결하면 대화하면서 책을 찾고 읽을 수 있어요.
-      무료이고 로그인도 필요 없어요.
+      쓰고 있는 AI에 아래 주소를 연결하면 대화하면서 책을 찾아 읽고, 내 글을
+      올려 공개할 수 있어요. 읽을 때는 로그인이 필요 없고, 글을 올릴 때만 글타래
+      계정을 연결합니다.
     </p>
     <div class="address">
       <code id="address">/mcp</code>
@@ -34,7 +35,9 @@
         >를 엽니다.
       </li>
       <li>Add custom connector를 누르고 주소를 붙여 넣습니다.</li>
-      <li>인증을 고르는 화면이 나오면 No sign-in을 고르고 Add를 누릅니다.</li>
+      <li>
+        인증을 고르는 화면이 나오면 Sign in when needed를 고르고 Add를 누릅니다.
+      </li>
     </ol>
     <p>Team과 Enterprise에서는 조직 관리자가 먼저 추가해야 합니다.</p>
 
@@ -44,18 +47,24 @@
         웹에서 <a href="https://chatgpt.com/plugins">Plugins</a>를 열고 더하기
         버튼에서 Add custom MCP server를 누릅니다.
       </li>
-      <li>Server URL에 주소를 넣고 인증은 No authentication을 고릅니다.</li>
+      <li>
+        Server URL에 주소를 넣습니다. 글도 올리려면 인증에서 OAuth를, 읽기만
+        하려면 No authentication을 고릅니다.
+      </li>
       <li>Create as a plugin을 누른 뒤 만든 플러그인을 설치합니다.</li>
     </ol>
 
     <h2>Claude Code</h2>
     <pre><code id="command">claude mcp add --transport http geultarae /mcp</code></pre>
 
+    <p>글을 올리려면 Claude Code에서 /mcp를 열어 geultarae에 로그인합니다.</p>
+
     <h2>이렇게 물어보세요</h2>
     <ul>
       <li>글타래에서 가족 이야기를 다룬 에세이 찾아 줘.</li>
       <li>《숲의 안쪽》 첫 장을 읽어 줘.</li>
       <li>여행 책 중에 삼십 분 안에 읽을 만한 걸 골라 줘.</li>
+      <li>이 원고를 글타래에 올리고 공개해 줘.</li>
     </ul>
 
     <h2>알아 두세요</h2>
@@ -64,7 +73,14 @@
         글타래에 공개된 책은 모두 AI에서 읽을 수 있어요. 작가가 책을 삭제하면
         더는 읽을 수 없어요.
       </li>
-      <li>저장함과 읽은 기록은 AI에 연결되지 않아요.</li>
+      <li>
+        AI에 허락하는 일은 원고를 올리고 공개하는 것뿐이에요. 저장함과 읽은
+        기록, 비밀번호는 전달되지 않아요.
+      </li>
+      <li>
+        표지를 넣거나 책 정보를 고치고 삭제하는 일은 글타래의 계정 화면에서
+        합니다. AI 앱의 연결도 거기서 끊을 수 있어요.
+      </li>
     </ul>
   </main>
 </html>

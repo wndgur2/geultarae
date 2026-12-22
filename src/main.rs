@@ -12,6 +12,7 @@ mod account;
 mod convert;
 mod limits;
 mod mcp;
+mod oauth;
 mod press;
 #[derive(Debug)]
 struct Failure(u16, String);
@@ -92,7 +93,7 @@ fn stats(c: &Db) -> Result<V> {
     Ok(json!({"retained":retained,"active":active,"users":users,"books":books}))
 }
 fn cleanup(c: &Db) -> rusqlite::Result<()> {
-    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
+    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM codes WHERE expires<unixepoch(); DELETE FROM grants WHERE expires<unixepoch()-7776000; DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
     Ok(())
 }
 /// Without the TLS proxy, only this machine may call the server.
@@ -102,6 +103,15 @@ fn local_only(r: &Request) -> Result<()> {
         return Err(Failure(403, "서비스 주소를 확인하세요.".into()));
     }
     Ok(())
+}
+/// The address the visitor used, without a trailing slash.
+fn site(r: &Request) -> String {
+    let scheme = if env::var_os("YB_SECURE").is_some() {
+        "https"
+    } else {
+        "http"
+    };
+    format!("{scheme}://{}", header(r, "Host"))
 }
 fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
     let method = r.method().as_str().to_owned();
@@ -161,6 +171,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                 FROM reports r JOIN books b ON b.id=book WHERE r.user=? ORDER BY r.created DESC",
                 [&user],
             ),
+            "connections" if !user.is_empty() => oauth::connections(&c, &user),
             _ if key.starts_with("authors/") => {
                 let id = &key["authors/".len()..];
                 c.query_row(
@@ -197,7 +208,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
         return Err(Failure(403, "허용되지 않은 요청입니다.".into()));
     }
     limits::check(r, key)?;
-    if !matches!(key, "login" | "signup" | "recover") && user.is_empty() {
+    if !matches!(key, "login" | "signup" | "recover" | "authorize") && user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
     }
     if !header(r, "X-Account").is_empty() && header(r, "X-Account") != user {
@@ -224,8 +235,14 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
     ) {
         return account::auth(&mut c, key, &v, &user, &sid, cookie);
     }
+    if key == "authorize" {
+        return oauth::authorize(&c, &v, &user, &site(r));
+    }
     if user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
+    }
+    if key == "disconnect" {
+        return oauth::disconnect(&c, &v, &user);
     }
     press::action(&mut c, key, &v, &user, admin)
 }
@@ -308,11 +325,14 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
 }
 fn handle(mut r: Request, root: &std::path::Path) {
     let url = r.url().split('?').next().unwrap().to_owned();
+    let site = site(&r);
     let mut cookie = None;
     let result = if let Some(key) = url.strip_prefix("/api/") {
         api(&mut r, key, &mut cookie).map(|v| (200, "application/json", v.to_string().into_bytes()))
     } else if url == "/mcp" {
-        mcp::handle(&mut r, root).map(|(code, data)| (code, "application/json", data))
+        mcp::handle(&mut r, root, &site).map(|(code, data)| (code, "application/json", data))
+    } else if url.starts_with("/oauth/") || url.starts_with("/.well-known/oauth-") {
+        oauth::handle(&mut r, &url, &site).map(|(code, data)| (code, "application/json", data))
     } else {
         asset(&url, root).map(|(mime, data)| (200, mime, data))
     };
@@ -334,7 +354,11 @@ fn handle(mut r: Request, root: &std::path::Path) {
         "Cache-Control",
         if url.starts_with("/art/") {
             "public, max-age=86400"
-        } else if url == "/mcp" || url.starts_with("/api/") || url.starts_with("/data/") {
+        } else if url == "/mcp"
+            || ["/api/", "/data/", "/oauth/"]
+                .iter()
+                .any(|path| url.starts_with(path))
+        {
             "private, no-store"
         } else {
             "no-cache"
@@ -342,6 +366,9 @@ fn handle(mut r: Request, root: &std::path::Path) {
     );
     if code == 405 {
         add("Allow", "POST");
+    }
+    if code == 401 && url == "/mcp" {
+        add("WWW-Authenticate", &oauth::challenge(&site));
     }
     if let Some(token) = cookie {
         add(

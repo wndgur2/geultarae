@@ -98,10 +98,12 @@ pub fn convert(kind: &str, b: Vec<u8>) -> Result<String> {
     };
     String::from_utf8(bytes).map_err(|_| "UTF-8로 저장해 주세요".into())
 }
+/// The title of text that comes before any heading.
+pub const UNTITLED: &str = "본문";
 pub fn split(s: &str) -> Result<Vec<V>> {
     let heading=regex::Regex::new(r"^(?:#{1,6}\s+|(?:제\s*)?\d+\s*[장부화](?:\s|[.:]|$)|(?i:chapter)\s+\d+|프롤로그$|에필로그$)").unwrap();
     let mut sections = vec![];
-    let mut title = "본문";
+    let mut title = UNTITLED;
     let mut buf = String::new();
     for l in s
         .trim_start_matches('\u{feff}')
