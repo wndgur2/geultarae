@@ -20,6 +20,7 @@ start(){
  exit 1
 }
 start
+node tests/burst.mjs
 node tests/api.mjs
 node tests/browser.cjs
 node tests/shorts.cjs
