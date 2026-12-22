@@ -1,6 +1,8 @@
 name: Enable auto-merge
 on:
-  pull_request_target:
+  # Public repositories block pull_request_target by default. Only branches of
+  # this repository are handled, and those get a write token here too.
+  pull_request:
     branches: [main]
     types: [opened, reopened, ready_for_review, synchronize, edited, auto_merge_disabled]
 permissions: {}
@@ -16,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # Metadata only. Never check out PR files in this privileged workflow.
+      # Metadata only. Never check out PR files in this privileged job.
       - name: Enable native merge after the required checks
         env:
           GH_TOKEN: ${{ github.token }}
