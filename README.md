@@ -26,6 +26,10 @@ http://127.0.0.1:4173 에 접속합니다. 이전 버전이 같은 포트를 사
 - 표지 이외의 삽화, 원본 지면, Markdown의 인라인 서식과 스캔 이미지 OCR은 지원하지 않습니다. PDF는 본문 읽기 순서가 원본과 다를 수 있습니다. 원고를 교체하면 계정의 이전 미출판 원고는 사라집니다.
 - 기본 전자책 9권과 가상 필명, 일러스트는 서비스용으로 생성했습니다. 목록은 public/originals.js에 있고, 각 10장으로 구성된 본문은 책을 열 때 public/books에서 불러옵니다. 홈에서는 기본 작품과 독자가 올린 글을 섞어서 보여 줍니다. 최신 탭에서는 새로 올린 글이 맨 위에 나옵니다. 예상 시간은 분당 500자로 계산합니다.
 
+## iOS, Mac, Android 앱
+
+Rust 엔진을 공유하는 네이티브 앱은 [apps](apps/README.md)에 있습니다.
+
 ## 디자인 시스템
 
 이끼 0.1.0의 로컬 저장소 커밋 1c53fa97ef6fe0e24d5263c5f921b04847c1c1d8에서 dist/ds.min.css와 dist/ds.js를 public/ikki에 그대로 복사했습니다. 색상, 서체, 간격, 버튼, 입력, 다이얼로그, 토스트와 테마 기능을 사용합니다. 피드는 public/feed.js 및 public/feed.css, 쇼츠는 public/shorts.js 및 public/shorts.css(대목 선택은 public/passages.js), 출판과 리더는 public/app.js 및 public/style.css에 있습니다.

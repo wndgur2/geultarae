@@ -1,0 +1,368 @@
+import SwiftUI
+
+struct ReaderView: View {
+  let start: Reading.ID
+  @Environment(Model.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
+  @AppStorage("fontSize") private var fontSize = 19.0
+  @AppStorage("spread") private var spread = true
+  @State private var volume: Volume?
+  @State private var part: Part?
+  @State private var pages: Pages?
+  @State private var current: UInt32 = 0
+  @State private var page = 0
+  @State private var area = CGSize.zero
+  @State private var hidesControls = false
+  @State private var saved = false
+  @State private var fontReady = BookFont.isReady
+  @State private var next: Book?
+  @State private var finished = false
+  @State private var reports = false
+  @State private var failure: String?
+
+  private let gap: CGFloat = 56
+  private var columns: Int { spread && area.width >= 820 ? 2 : 1 }
+  private var pageSize: CGSize {
+    let width = (area.width - gap * CGFloat(columns - 1)) / CGFloat(columns)
+    return CGSize(width: max(1, floor(width)), height: max(1, floor(area.height)))
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      topBar.controls(hidden: hidesControls)
+      text
+      bottomBar.controls(hidden: hidesControls)
+    }
+    .frame(maxWidth: 1280)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.paper)
+    .background { keys }
+    .tint(.brand)
+    #if os(iOS)
+      .statusBarHidden(hidesControls)
+    #else
+      .navigationTitle(volume?.title ?? "여백")
+    #endif
+    .task { await open(start.book) }
+    .task {
+      await BookFont.load()
+      fontReady = BookFont.isReady
+    }
+    .task(id: Settling(book: volume?.id, active: phase == .active)) { await settle() }
+    .onChange(of: fontSize) { relayout() }
+    .onChange(of: spread) { relayout() }
+    .onChange(of: fontReady) { relayout() }
+    .sheet(isPresented: $finished) { ending }
+    .sheet(isPresented: $reports) {
+      if let volume { ReportView(book: volume.id, title: volume.title) }
+    }
+    .alert("책을 열지 못했어요", isPresented: .constant(failure != nil)) {
+      Button("닫기") {
+        failure = nil
+        if part == nil { close() }
+      }
+    } message: {
+      Text(failure ?? "")
+    }
+  }
+
+  // MARK: Page
+
+  private var text: some View {
+    GeometryReader { proxy in
+      HStack(spacing: gap) {
+        if let pages {
+          ForEach(page..<page + columns, id: \.self) { n in
+            PageView(pages: pages, page: n)
+              .frame(width: pages.size.width, height: pages.size.height)
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .contentShape(.rect)
+      .onTapGesture { point in
+        switch point.x / proxy.size.width {
+        case ..<0.25: turn(-1)
+        case 0.75...: turn(1)
+        default: withAnimation(.easeOut(duration: 0.15)) { hidesControls.toggle() }
+        }
+      }
+      .gesture(
+        DragGesture(minimumDistance: 30).onEnded { drag in
+          guard abs(drag.translation.width) > max(50, abs(drag.translation.height)) else { return }
+          turn(drag.translation.width < 0 ? 1 : -1)
+        }
+      )
+      .onChange(of: proxy.size, initial: true) {
+        area = proxy.size
+        relayout()
+      }
+    }
+    .padding(.horizontal, 26)
+    .padding(.vertical, 8)
+    .overlay { if part == nil { ProgressView() } }
+  }
+
+  // MARK: Controls
+
+  private var topBar: some View {
+    HStack(spacing: 14) {
+      #if os(iOS)
+        Button("닫기", systemImage: "chevron.left", action: close)
+          .accessibilityIdentifier("close")
+      #endif
+      Menu {
+        ForEach(volume?.chapters ?? [], id: \.part) { chapter in
+          Button(chapter.title) { Task { await load(chapter.part, 0) } }
+        }
+      } label: {
+        Label("목차", systemImage: "list.bullet")
+      }
+      .fixedSize()
+      Text(volume?.title ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
+      Spacer(minLength: 0)
+      Button("글자 줄이기", systemImage: "textformat.size.smaller") {
+        fontSize = max(15, fontSize - 2)
+      }
+      Button("글자 키우기", systemImage: "textformat.size.larger") {
+        fontSize = min(31, fontSize + 2)
+      }
+      if area.width >= 820 {
+        Button(spread ? "한 쪽 보기" : "두 쪽 보기", systemImage: spread ? "rectangle" : "book") {
+          spread.toggle()
+        }
+      }
+      Button(saved ? "저장 취소" : "나중에 읽기", systemImage: saved ? "bookmark.fill" : "bookmark") {
+        guard let volume else { return }
+        saved.toggle()
+        model.engine.setSaved(id: volume.id, saved: saved)
+        model.changed()
+      }
+      Menu {
+        if let volume {
+          ShareLink("공유", item: model.link(volume.id))
+          if volume.canReport { Button("신고", systemImage: "flag") { reports = true } }
+        }
+      } label: {
+        Label("더 보기", systemImage: "ellipsis.circle")
+      }
+      .fixedSize()
+    }
+    .labelStyle(.iconOnly)
+    .buttonStyle(.borderless)
+    .menuStyle(.borderlessButton)
+    .font(.title3)
+    .padding(.horizontal, 20)
+    .frame(height: 52)
+  }
+
+  private var bottomBar: some View {
+    VStack(spacing: 8) {
+      ProgressView(value: progress)
+      HStack {
+        Button("이전") { turn(-1) }.disabled(page == 0 && (part == nil || current == 0))
+        Spacer()
+        Text(status).monospacedDigit().foregroundStyle(Color.faint)
+          .accessibilityIdentifier("status")
+        Spacer()
+        Button(isLast ? "완독" : "다음") { turn(1) }.accessibilityIdentifier("next")
+      }
+      .buttonStyle(.borderless)
+      .font(.subheadline)
+    }
+    .padding(.horizontal, 26)
+    .padding(.bottom, 10)
+    .frame(height: 52)
+  }
+
+  /// Always present, so that keys work while the controls are hidden.
+  private var keys: some View {
+    ZStack {
+      Button("다음 쪽") { turn(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+      Button("다음 쪽") { turn(1) }.keyboardShortcut(.space, modifiers: [])
+      Button("이전 쪽") { turn(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+    }
+    .opacity(0)
+    .accessibilityHidden(true)
+  }
+
+  private var ending: some View {
+    VStack(spacing: 16) {
+      Text("다 읽었어요").font(.title2.bold())
+      if let next {
+        Text("다음 글").font(.footnote).foregroundStyle(Color.faint)
+        Text(next.title).font(.headline)
+        Text("\(next.author) · \(next.genre)").foregroundStyle(Color.faint)
+        Text(next.intro).lineLimit(4)
+        Button("다음 글 읽기") {
+          finished = false
+          Task { await open(next.id) }
+        }
+        .buttonStyle(.borderedProminent)
+        .foregroundStyle(Color.onBrand)
+      }
+      Button("목록으로") {
+        finished = false
+        close()
+      }
+    }
+    .padding(28)
+    .frame(minWidth: 320)
+    .tint(.brand)
+    .presentationDetents([.medium])
+    .interactiveDismissDisabled()
+  }
+
+  // MARK: Reading
+
+  private var isLast: Bool {
+    guard let volume, let pages else { return false }
+    return current + 1 == volume.count && page + columns >= pages.ranges.count
+  }
+  private var progress: Double {
+    guard let volume, let pages else { return 0 }
+    let end = Double(min(page + columns, pages.ranges.count)) / Double(pages.ranges.count)
+    return (Double(current) + end) / Double(volume.count)
+  }
+  private var status: String {
+    guard let pages else { return "" }
+    let (total, end) = (pages.ranges.count, min(page + columns, pages.ranges.count))
+    let range = end == page + 1 ? "\(end)" : "\(page + 1)–\(end)"
+    return "\(range) / \(total) · \(Int((progress * 100).rounded(.up)))%"
+  }
+
+  private func open(_ book: String) async {
+    do {
+      let volume = try await model.work { try $0.open(id: book) }
+      self.volume = volume
+      saved = model.engine.isSaved(id: book)
+      await load(volume.part, volume.offset)
+    } catch {
+      failure = error.text
+    }
+  }
+
+  /// Shows the page at `offset`, from 0 to 1, of a part.
+  private func load(_ n: UInt32, _ offset: Double) async {
+    guard let id = volume?.id else { return }
+    do {
+      let loaded = try await model.work { try $0.part(id: id, part: n) }
+      guard volume?.id == id else { return }
+      (part, current) = (loaded, n)
+      let pages = layout(loaded)
+      self.pages = pages
+      let count = pages.ranges.count
+      show(min(count - 1, Int((offset * Double(count) + 1e-8).rounded(.down))))
+    } catch {
+      failure = error.text
+    }
+  }
+
+  private func layout(_ part: Part) -> Pages {
+    Pages(part, size: pageSize, fontSize: fontSize, fontName: BookFont.name)
+  }
+
+  /// Keeps the first visible character in view when the page changes shape.
+  private func relayout() {
+    guard let part, let pages, area.width > 1, area.height > 1 else { return }
+    let first = pages.ranges[page].location
+    let changed = layout(part)
+    self.pages = changed
+    show(changed.page(at: first))
+  }
+
+  private func show(_ target: Int) {
+    guard let volume, let pages else { return }
+    page = target - target % columns
+    model.engine.turn(
+      id: volume.id, part: current, offset: Double(target) / Double(pages.ranges.count))
+  }
+
+  private func turn(_ step: Int) {
+    guard let volume, let pages, !finished else { return }
+    let target = page + step * columns
+    if target >= 0, target < pages.ranges.count {
+      show(target)
+    } else if step < 0 {
+      if current > 0 { Task { await load(current - 1, 1) } }
+    } else if current + 1 < volume.count {
+      Task { await load(current + 1, 0) }
+    } else {
+      model.engine.finish(id: volume.id)
+      next = model.engine.next(id: volume.id, list: start.list)
+      model.changed()
+      finished = true
+    }
+  }
+
+  private struct Settling: Equatable {
+    var book: String?
+    var active: Bool
+  }
+  private func settle() async {
+    guard let id = volume?.id, phase == .active else { return }
+    try? await Task.sleep(for: .seconds(10))
+    if !Task.isCancelled { model.engine.settle(id: id) }
+  }
+
+  private func close() {
+    model.changed()
+    dismiss()
+  }
+}
+
+extension View {
+  fileprivate func controls(hidden: Bool) -> some View {
+    opacity(hidden ? 0 : 1).allowsHitTesting(!hidden).accessibilityHidden(hidden)
+  }
+}
+
+private struct PageView: View {
+  let pages: Pages
+  let page: Int
+
+  var body: some View {
+    if page < pages.ranges.count {
+      Canvas { context, _ in
+        let ink = Color.ink.resolve(in: context.environment).cgColor
+        context.withCGContext { pages.draw(page, in: $0, color: ink) }
+      }
+      .accessibilityElement()
+      .accessibilityLabel(pages.string(page))
+      .accessibilityIdentifier("page")
+    } else {
+      Color.clear
+    }
+  }
+}
+
+struct ReportView: View {
+  let book: String
+  let title: String
+  @Environment(Model.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  @State private var reason = ""
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        if model.account.name == nil {
+          Text("신고하려면 목록 화면에서 먼저 로그인해 주세요.")
+        } else {
+          Section("저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요.") {
+            TextField("신고 사유 · 500자 이내", text: $reason, axis: .vertical).lineLimit(4...8)
+          }
+          SubmitButton("신고 제출", disabled: reason.isEmpty) {
+            try await model.work { [book, reason] in try $0.report(id: book, reason: reason) }
+            dismiss()
+          }
+        }
+      }
+      .formStyle(.grouped)
+      .navigationTitle("《\(title)》 신고")
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
+    }
+    .frame(minWidth: 320, minHeight: 320)
+  }
+}

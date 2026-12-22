@@ -1,0 +1,275 @@
+//! Runs the engine against the real server, which must be built first:
+//! `cargo build --release` in the repository root.
+use serde_json::{json, Value};
+use std::{
+    fs,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::{Child, Command},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use yeobaek_engine::{Engine, EngineError, Feed};
+
+/// Accounts exist only on the server that each test starts.
+fn password() -> String {
+    format!("only-for-tests-{}", std::process::id())
+}
+
+fn wait(what: &str, mut done: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !done() {
+        assert!(start.elapsed() < Duration::from_secs(10), "{what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+struct Server {
+    dir: PathBuf,
+    port: u16,
+    child: Option<Child>,
+}
+impl Server {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("yeobaek-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let mut server = Self {
+            dir,
+            port,
+            child: None,
+        };
+        server.start();
+        server
+    }
+    fn site(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+    fn start(&mut self) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        self.child = Some(
+            Command::new(root.join("target/release/yeobaek"))
+                .current_dir(&root)
+                .env_remove("YB_SECURE")
+                .env("YB_DATA", self.dir.join("server"))
+                .env("YB_BIND", format!("127.0.0.1:{}", self.port))
+                .spawn()
+                .expect("build the server first"),
+        );
+        wait("server start", || {
+            std::net::TcpStream::connect(("127.0.0.1", self.port)).is_ok()
+        });
+    }
+    fn stop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+    }
+    fn device(&self, name: &str) -> Arc<Engine> {
+        let dir = self.dir.join(name).to_str().unwrap().to_owned();
+        Engine::new(dir, Some(self.site())).unwrap()
+    }
+}
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.stop();
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+type Position = Option<(u32, f64)>;
+
+/// Publishes a book as the web client does, since the engine only reads.
+fn publish(server: &Server, name: &str) -> String {
+    let agent: ureq::Agent = ureq::Agent::config_builder().build().into();
+    let post = |key: &str, cookie: &str, format: &str, body: String| {
+        let mut reply = agent
+            .post(format!("{}/api/{key}", server.site()))
+            .header("X-Yeobaek", "1")
+            .header("Cookie", cookie)
+            .header("X-Format", format)
+            .send(body)
+            .unwrap();
+        let cookie = reply.headers().get("set-cookie");
+        let cookie = cookie.map(|c| c.to_str().unwrap().split(';').next().unwrap().to_owned());
+        let value: Value =
+            serde_json::from_str(&reply.body_mut().read_to_string().unwrap()).unwrap();
+        (value, cookie.unwrap_or_default())
+    };
+    let user = json!({"name":name,"password":password()});
+    let (_, cookie) = post("signup", "", "", user.to_string());
+    let text = format!("# 하나\n{}\n# 둘\n끝", "한글 문장입니다.\n".repeat(20000));
+    let id = post("import", &cookie, "md", text).0["id"].clone();
+    let meta = json!({"id":id,"title":"두 장","author":"글쓴이","description":"설명","genre":"소설","rights":true});
+    post("publish", &cookie, "", meta.to_string());
+    id.as_str().unwrap().into()
+}
+
+fn position(engine: &Arc<Engine>, id: &str) -> Position {
+    let volume = engine.clone().open(id.into()).unwrap();
+    Some((volume.part, volume.offset))
+}
+fn ids(engine: &Engine, tab: Feed) -> Vec<String> {
+    let books = engine.feed(tab, None, String::new());
+    books.into_iter().map(|book| book.id).collect()
+}
+fn unsent(server: &Server, device: &str) -> bool {
+    let file = server.dir.join(device).join("shelves/reader.json");
+    let shelf: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+    let mut items = shelf["items"].as_object().unwrap().values();
+    items.any(|item| !item["unsent"].is_null())
+}
+
+#[test]
+fn opened_book_stays_readable_offline_until_withdrawn() {
+    let mut server = Server::new("books");
+    let id = publish(&server, "author");
+    let phone = server.device("phone");
+    assert_eq!(ids(&phone, Feed::Latest).len(), 9);
+    phone.refresh().unwrap();
+    let book = &phone.feed(Feed::Latest, Some("소설".into()), "글쓴이".into())[0];
+    assert_eq!((&book.id, book.title.as_str()), (&id, "두 장"));
+    let author = phone.author(book.author_id.clone()).unwrap();
+    assert_eq!((author.books.len(), author.fictional), (1, false));
+    let volume = phone.clone().open(id.clone()).unwrap();
+    assert!(volume.count > 2);
+    assert_eq!(volume.chapters[1].part, volume.count - 1);
+    let copy = server.dir.join(format!("phone/books/{id}"));
+    let last = volume.count - 1;
+    wait("parts kept", || copy.join(format!("{last}.txt")).exists());
+
+    server.stop();
+    let phone = server.device("phone");
+    assert!(matches!(phone.refresh(), Err(EngineError::Offline)));
+    assert!(ids(&phone, Feed::Home).contains(&id));
+    phone.clone().open(id.clone()).unwrap();
+    let part = phone.part(id.clone(), last).unwrap();
+    assert_eq!(part.title.as_deref(), Some("둘"));
+    assert_eq!(part.paragraphs, ["끝"]);
+    let first = phone.part(id.clone(), 0).unwrap();
+    assert_eq!(first.introduction.as_deref(), Some("설명"));
+    let new = server.device("new");
+    assert!(matches!(new.open(id.clone()), Err(EngineError::Offline)));
+
+    let db = server.dir.join("server/yeobaek.sqlite3");
+    let hide = format!("UPDATE books SET visible=0 WHERE id='{id}'");
+    let status = Command::new("sqlite3").arg(db).arg(hide).status().unwrap();
+    assert!(status.success());
+    server.start();
+    let missing = phone.clone().open(id.clone());
+    assert!(matches!(missing, Err(EngineError::Missing)));
+    assert!(!copy.exists());
+}
+
+#[test]
+fn offline_positions_reach_other_devices_without_undoing_theirs() {
+    let mut server = Server::new("positions");
+    let (phone, mac) = (server.device("phone"), server.device("mac"));
+    let code = phone.sign_up("reader".into(), password()).unwrap();
+    assert_eq!(code.len(), 32);
+    mac.log_in("Reader".into(), password()).unwrap();
+    assert_eq!(mac.account().name.as_deref(), Some("reader"));
+    phone.turn("s0".into(), 1, 0.5);
+    phone.set_saved("s0".into(), true);
+    phone.settle("s0".into());
+    wait("sent by itself", || !unsent(&server, "phone"));
+    mac.refresh().unwrap();
+    assert_eq!(position(&mac, "s0"), Some((1, 0.5)));
+    assert_eq!(ids(&mac, Feed::Library), ["s0"]);
+
+    server.stop();
+    phone.turn("s0".into(), 3, 0.5);
+    phone.turn("s1".into(), 4, 0.25);
+    phone.set_saved("s1".into(), true);
+    assert!(matches!(phone.log_out(), Err(EngineError::Offline)));
+    drop(phone);
+    let phone = server.device("phone");
+    assert_eq!(position(&phone, "s0"), Some((3, 0.5)));
+    assert!(unsent(&server, "phone"));
+
+    // The Mac reads s1 later than the phone did. Server times are in seconds.
+    std::thread::sleep(Duration::from_millis(1100));
+    server.start();
+    mac.turn("s1".into(), 7, 0.5);
+    wait("sent by itself", || !unsent(&server, "mac"));
+    phone.refresh().unwrap();
+    mac.refresh().unwrap();
+    for device in [&phone, &mac] {
+        assert_eq!(position(device, "s0"), Some((3, 0.5)));
+        assert_eq!(position(device, "s1"), Some((7, 0.5)));
+        assert!(device.is_saved("s1".into()));
+    }
+    assert!(!unsent(&server, "phone"));
+
+    phone.finish("s0".into());
+    phone.forget_reading("s1".into());
+    phone.set_saved("s1".into(), false);
+    wait("sent by itself", || !unsent(&server, "phone"));
+    mac.refresh().unwrap();
+    assert_eq!(ids(&mac, Feed::History), ["s0"]);
+    assert_eq!(ids(&mac, Feed::Library), ["s0"]);
+    assert!(mac.feed(Feed::History, None, String::new())[0].finished);
+}
+
+#[test]
+fn accounts_keep_apart_and_leave_nothing_behind() {
+    let server = Server::new("accounts");
+    let phone = server.device("phone");
+    phone.turn("s2".into(), 1, 0.0);
+    phone.follow("s3".into(), true).unwrap();
+    assert_eq!(ids(&phone, Feed::Following), ["s3"]);
+    let code = phone.sign_up("reader".into(), password()).unwrap();
+    assert!(ids(&phone, Feed::History).is_empty());
+    phone.follow("s4".into(), true).unwrap();
+    phone.refresh().unwrap();
+    assert_eq!(phone.followed()[0].name, "서이안");
+    phone.log_out().unwrap();
+    assert_eq!(phone.account().name, None);
+    assert_eq!(ids(&phone, Feed::History), ["s2"]);
+    assert!(!server.dir.join("phone/session").exists());
+    assert!(!server.dir.join("phone/shelves/reader.json").exists());
+
+    let wrong = phone.log_in("reader".into(), "not-the-password".into());
+    assert_eq!(
+        wrong.unwrap_err().to_string(),
+        "아이디와 인증 정보를 확인해 주세요."
+    );
+    let password = password() + "-new";
+    phone
+        .recover("reader".into(), code, password.clone())
+        .unwrap();
+    assert_eq!(ids(&phone, Feed::Following), ["s4"]);
+    phone.delete_account(password.clone()).unwrap();
+    assert_eq!(phone.account().name, None);
+    assert!(phone.log_in("reader".into(), password).is_err());
+}
+
+#[test]
+fn built_in_books_need_no_connection() {
+    let server = Server::new("originals");
+    let dir = server.dir.join("alone").to_str().unwrap().to_owned();
+    let engine = Engine::new(dir, Some("http://127.0.0.1:9".into())).unwrap();
+    for book in engine.feed(Feed::Home, None, String::new()) {
+        let volume = engine.clone().open(book.id.clone()).unwrap();
+        assert_eq!((volume.count, volume.chapters.len()), (10, 10));
+        let text: String = (0..10)
+            .flat_map(|part| engine.part(book.id.clone(), part).unwrap().paragraphs)
+            .collect();
+        assert!(text.starts_with(&book.intro));
+        assert_eq!((text.chars().count() as u32).div_ceil(500), book.minutes);
+    }
+    engine.turn("s6".into(), 99, f64::NAN);
+    assert_eq!(engine.clone().open("s6".into()).unwrap().part, 9);
+    let next = engine.next("s6".into(), vec!["s6".into(), "s1".into()]);
+    assert_eq!(next.unwrap().id, "s1");
+    for id in ["", "s9", "../shelves", "../../../../../../../../etc/x12"] {
+        assert!(engine.clone().open(id.into()).is_err());
+        assert!(engine.cover(id.into()).is_err());
+    }
+}
