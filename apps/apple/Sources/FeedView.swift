@@ -181,7 +181,8 @@ struct BookGrid: View {
             .contentShape([.interaction, .accessibility], .rect)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel("\(book.title), \(book.author), \(status(book))")
+          .accessibilityLabel(
+            "\(book.title), \(book.author), \(status(book))" + (book.views.map { ", 조회 \($0)" } ?? ""))
           .accessibilityIdentifier("book-\(book.id)")
           HStack(spacing: 6) {
             NavigationLink(book.author, value: AuthorLink(id: book.authorId))
@@ -203,6 +204,10 @@ struct BookGrid: View {
           .font(.footnote)
           .foregroundStyle(Color.faint)
           .lineLimit(1)
+          // Next to a long status, it would leave no room for the author.
+          if let views = book.views {
+            Text("조회 \(views)").font(.caption).foregroundStyle(Color.faint)
+          }
           if let reason = book.reason {
             Text(reason).font(.caption).foregroundStyle(Color.brand)
           }

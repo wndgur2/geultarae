@@ -56,4 +56,7 @@ CREATE TRIGGER IF NOT EXISTS remove_pictures AFTER DELETE ON books BEGIN DELETE 
 CREATE TRIGGER IF NOT EXISTS remove_draft_pictures AFTER DELETE ON drafts BEGIN
     DELETE FROM pictures WHERE book=OLD.id AND NOT EXISTS(SELECT 1 FROM books WHERE id=OLD.id);
 END;
+-- How often a book was opened. Says nothing about who did. Includes the bundled s0..s8.
+CREATE TABLE IF NOT EXISTS views(book TEXT PRIMARY KEY,n INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TRIGGER IF NOT EXISTS remove_views AFTER DELETE ON books BEGIN DELETE FROM views WHERE book=OLD.id; END;
 PRAGMA user_version=3;

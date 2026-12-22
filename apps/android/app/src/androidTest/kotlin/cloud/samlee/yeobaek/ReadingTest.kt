@@ -32,6 +32,9 @@ class ReadingTest {
 
     @Test
     fun readsAndResumes() {
+        // The home feed puts suggestions first once the test of shorts has opened
+        // a random book, which can move this one out of sight.
+        screen.onNodeWithText("최신").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("book-s0"), 30_000)
         screen.capture("feed")
         screen.onNodeWithTag("book-s0").performClick()

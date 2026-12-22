@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use shelf::{Shelf, FINISHED};
 use shorts::Shorts;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::Path,
     sync::{mpsc, Arc, Mutex, MutexGuard, Weak},
     time::{Duration, SystemTime},
@@ -78,6 +78,8 @@ pub struct Book {
     /// From 0 to 1. Absent before the first page is turned.
     pub progress: Option<f64>,
     pub finished: bool,
+    /// How many readers opened it, such as 12 or 1.2만. Absent before the first.
+    pub views: Option<String>,
     /// Why it is recommended.
     pub reason: Option<String>,
 }
@@ -133,6 +135,7 @@ pub struct Account {
 struct State {
     shelf: Shelf,
     books: Vec<Listing>,
+    views: HashMap<String, u64>,
     index: Option<Index>,
 }
 
@@ -179,6 +182,7 @@ impl Engine {
             state: Mutex::new(State {
                 shelf,
                 books: store.load("books.json").unwrap_or_default(),
+                views: store.load("views.json").unwrap_or_default(),
                 index: None,
             }),
             store,
@@ -203,7 +207,14 @@ impl Engine {
             .filter_map(|book| serde_json::from_value(book.clone()).ok())
             .collect();
         self.store.save("books.json", &books);
+        // The list works without the counts.
+        let views = self.client.json("/api/views").ok();
+        let views = views.and_then(|views| serde_json::from_value(views).ok());
         let mut state = lock(&self.state);
+        if let Some(views) = views {
+            self.store.save("views.json", &views);
+            state.views = views;
+        }
         state.books = books;
         state.index = None;
         Ok(())
@@ -384,6 +395,7 @@ impl Engine {
         if volume.count == 0 {
             return Err(EngineError::Missing);
         }
+        self.count_view(&volume.id);
         let part = volume.part.min(volume.count - 1);
         Ok(Volume { part, ..volume })
     }
@@ -611,6 +623,7 @@ impl State {
                 .map(|(part, offset, _)| (part as f64 + offset) / book.count.max(1) as f64)
                 .filter(|progress| *progress > 0.0),
             finished: matches!(pos, Some((0, offset, FINISHED)) if offset == 0.0),
+            views: self.views.get(&book.id).map(|views| count(*views)),
             reason: None,
         }
     }
@@ -780,6 +793,20 @@ impl Engine {
         Ok(data)
     }
 
+    /// Tells the server that the book was opened. Without a connection, the view
+    /// goes uncounted.
+    fn count_view(self: &Arc<Self>, id: &str) {
+        let (engine, id) = (self.clone(), id.to_owned());
+        std::thread::spawn(move || {
+            let reply = engine
+                .client
+                .post("view", &engine.name(), &json!({ "id": id }));
+            if let Some(views) = reply.ok().and_then(|reply| reply["views"].as_u64()) {
+                lock(&engine.state).views.insert(id, views);
+            }
+        });
+    }
+
     fn keep(self: &Arc<Self>, id: &str, count: u32) {
         if !lock(&self.keeping).insert(id.into()) {
             return;
@@ -806,6 +833,22 @@ impl Engine {
     }
 }
 
+/// Exact up to 9,999, then like 1.2만. Equal to `countOf` on the web.
+fn count(n: u64) -> String {
+    let group = |n: u64| {
+        if n < 1000 {
+            n.to_string()
+        } else {
+            format!("{},{:03}", n / 1000, n % 1000)
+        }
+    };
+    match (n / 10000, n / 1000 % 10) {
+        (0, _) => group(n),
+        (whole, 0) => group(whole) + "만",
+        (whole, tenth) => format!("{}.{tenth}만", group(whole)),
+    }
+}
+
 fn chapters(meta: &Value) -> Vec<Chapter> {
     let toc = meta["toc"].as_array().into_iter().flatten();
     toc.filter_map(|entry| {
@@ -827,5 +870,22 @@ fn send_changes(engine: Weak<Engine>, changes: mpsc::Receiver<()>) {
         };
         // What fails stays marked as unsent for the next change or refresh.
         let _ = engine.send();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn counts_stay_short() {
+        for (n, text) in [
+            (7, "7"),
+            (1234, "1,234"),
+            (9999, "9,999"),
+            (10000, "1만"),
+            (12999, "1.2만"),
+            (12345678, "1,234.5만"),
+        ] {
+            assert_eq!(super::count(n), text);
+        }
     }
 }

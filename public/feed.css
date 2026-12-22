@@ -394,11 +394,13 @@ main {
   text-overflow: ellipsis;
 }
 .category,
-.duration {
+.duration,
+.views {
   flex-shrink: 0;
 }
 .category:before,
-.duration:before {
+.duration:before,
+.views:before {
   content: "·";
   margin: 0 5px;
 }
@@ -583,8 +585,19 @@ footer select {
     display: none;
   }
   .category:before,
-  .duration:before {
+  .duration:before,
+  .views:before {
     margin: 0 3px;
+  }
+  /* Two narrow columns have no room for it next to the author. */
+  #catalog:not(.authorView) .byline {
+    flex-wrap: wrap;
+  }
+  #catalog:not(.authorView) .views {
+    width: 100%;
+  }
+  #catalog:not(.authorView) .views:before {
+    display: none;
   }
 }
 .position {
@@ -711,6 +724,7 @@ footer select {
   line-height: 1.7;
   max-width: 38em;
   font-family: var(--book-font);
+  -webkit-font-smoothing: auto;
   font-size: 16px;
 }
 .authorView #grid .bookmark {

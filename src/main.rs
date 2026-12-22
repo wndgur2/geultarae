@@ -94,6 +94,30 @@ fn stats(c: &Db) -> Result<V> {
     let (users,books,active):(i64,i64,i64)=c.query_row("SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM books WHERE visible),(SELECT COUNT(*) FROM activity WHERE week=?)",[week()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
     Ok(json!({"retained":retained,"active":active,"users":users,"books":books}))
 }
+/// Counts a reader who opened a public book, once a day.
+fn view(c: &Db, r: &Request, v: &V, user: &str) -> Result<V> {
+    let id = field(v, "id", 32)?;
+    let public = matches!(id.as_bytes(), [b's', b'0'..=b'8'])
+        || c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM books WHERE id=? AND visible)",
+            [id],
+            |r| r.get(0),
+        )?;
+    if !public {
+        return Err(Failure(404, "공개된 책을 찾을 수 없어요.".into()));
+    }
+    if limits::first_view(r, user, id) {
+        c.execute(
+            "INSERT INTO views VALUES(?,1) ON CONFLICT(book) DO UPDATE SET n=n+1",
+            [id],
+        )?;
+    }
+    let views: i64 = c
+        .query_row("SELECT n FROM views WHERE book=?", [id], |r| r.get(0))
+        .optional()?
+        .unwrap_or(0);
+    Ok(json!({ "views": views }))
+}
 fn cleanup(c: &Db) -> rusqlite::Result<()> {
     c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM codes WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
     c.execute(
@@ -161,6 +185,16 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                 WHERE visible ORDER BY created DESC,books.rowid DESC",
                 [],
             ),
+            // Apart from the books, since the bundled ones are not in that list.
+            "views" => {
+                let views: String = c.query_row(
+                    "SELECT json_group_object(book,n) FROM views WHERE book GLOB 's[0-8]'
+                     OR book IN (SELECT id FROM books WHERE visible)",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok(serde_json::from_str(&views).map_err(|_| "데이터 오류")?)
+            }
             "mine" if !user.is_empty() => list(
                 &c,
                 "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id,
@@ -214,7 +248,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
         return Err(Failure(403, "허용되지 않은 요청입니다.".into()));
     }
     limits::check(r, key)?;
-    if !matches!(key, "login" | "signup" | "recover" | "authorize") && user.is_empty() {
+    if !matches!(key, "login" | "signup" | "recover" | "authorize" | "view") && user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
     }
     if !header(r, "X-Account").is_empty() && header(r, "X-Account") != user {
@@ -240,6 +274,9 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
         "signup" | "login" | "recover" | "logout" | "delete-account"
     ) {
         return account::auth(&mut c, key, &v, &user, &sid, cookie);
+    }
+    if key == "view" {
+        return view(&c, r, &v, &user);
     }
     if key == "authorize" {
         return oauth::authorize(&c, &v, &user, &site(r));

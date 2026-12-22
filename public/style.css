@@ -428,6 +428,11 @@ footer a {
 #reader article {
   font-family: var(--book-font);
 }
+/* AppleMyungjo has a single, thin weight, and on a Mac the page's
+   "antialiased" setting thins it further. Headings are already bold. */
+article p {
+  -webkit-font-smoothing: auto;
+}
 article {
   touch-action: pan-y;
 }

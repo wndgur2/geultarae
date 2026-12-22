@@ -181,6 +181,32 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 }
 
 #[test]
+fn opening_a_book_counts_one_view_a_day() {
+    let server = Server::new("views");
+    let id = publish(&server, "author");
+    let (phone, mac) = (server.device("phone"), server.device("mac"));
+    phone.refresh().unwrap();
+    let views = |device: &Engine, id: &str| device.book(id.into()).unwrap().views;
+    assert_eq!(views(&phone, &id), None);
+    for book in ["s0", &id] {
+        phone.clone().open(book.into()).unwrap();
+        wait("view counted", || views(&phone, book).is_some());
+        phone.clone().open(book.into()).unwrap();
+    }
+    mac.sign_up("reader".into(), password(), true).unwrap();
+    mac.refresh().unwrap();
+    assert_eq!(views(&mac, &id).as_deref(), Some("1"));
+    mac.clone().open(id.clone()).unwrap();
+    wait("view counted", || views(&mac, &id).as_deref() == Some("2"));
+    phone.refresh().unwrap();
+    assert_eq!(views(&phone, &id).as_deref(), Some("2"));
+    assert_eq!(views(&phone, "s0").as_deref(), Some("1"));
+    // Counts from the last visit stay visible without a connection.
+    drop(phone);
+    assert_eq!(views(&server.device("phone"), &id).as_deref(), Some("2"));
+}
+
+#[test]
 fn offline_positions_reach_other_devices_without_undoing_theirs() {
     let mut server = Server::new("positions");
     let (phone, mac) = (server.device("phone"), server.device("mac"));
