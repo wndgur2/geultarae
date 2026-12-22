@@ -125,8 +125,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                     "SELECT json_quote(author) FROM subscriptions WHERE user=?",
                     [&user],
                 )?;
-                let contact = env::var("YB_CONTACT").unwrap_or_default();
-                Ok(json!({"name":user,"admin":admin,"contact":contact,"shelf":shelf,"following":following}))
+                Ok(json!({"name":user,"admin":admin,"contact":contact(),"shelf":shelf,"following":following}))
             }
             "books" => list(
                 &c,
@@ -224,15 +223,12 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
     }
     press::action(&mut c, key, &v, &user, admin)
 }
+/// Shown to everyone as the operator, privacy officer and rights contact.
 fn contact() -> String {
-    let contact = env::var("YB_CONTACT").unwrap_or_default();
-    if contact.trim().is_empty() {
-        return "문의처를 준비하고 있습니다. 그동안 독서 화면의 신고를 이용해 주세요.".into();
-    }
-    contact
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    env::var("YB_CONTACT")
+        .ok()
+        .filter(|contact| !contact.trim().is_empty())
+        .unwrap_or_else(|| "Lee Junghyeok · dkandjsl@gmail.com".into())
 }
 type Asset = (&'static str, Vec<u8>);
 fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
@@ -296,7 +292,11 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
     let data = fs::read(root.join(path)).map_err(|_| missing())?;
     if path.ends_with(".html") {
         let page = String::from_utf8(data).map_err(|_| missing())?;
-        return Ok((mime, page.replace("{{contact}}", &contact()).into_bytes()));
+        let contact = contact()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        return Ok((mime, page.replace("{{contact}}", &contact).into_bytes()));
     }
     Ok((mime, data))
 }
