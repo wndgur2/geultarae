@@ -48,28 +48,54 @@ export function shuffle(items, random = Math.random) {
 // Visits every book once per round and never repeats a passage. The last 40%
 // of a book stays out of the feed so that shorts do not give away endings.
 // `load` resolves to a part's text. A rejection leaves the stream resumable.
-export function passageStream(books, load, random = Math.random) {
+// `popular` resolves to passages readers reacted to, best first. Half of the
+// visits show one, so that readers meet on the same passages.
+export function passageStream(
+  books,
+  load,
+  random = Math.random,
+  popular = async () => [],
+) {
   const queue = books.map((book) => ({
     book,
     parts: shuffle(Array(Math.ceil(book.count * 0.6)).keys(), random),
     pool: [],
+    used: new Set(),
   }));
   return async function next() {
     while (queue.length) {
       const entry = queue[0];
-      const { book, parts, pool } = entry;
+      const { book, parts, pool, used } = entry;
+      const last = Math.ceil(book.count * 0.6);
+      const fresh = (p) => !used.has(p.part + "/" + p.at);
       let pick;
+      const liked = (await popular(book)).find(
+        (p) => p.part < last && fresh(p),
+      );
+      if (liked && random() < 0.5) {
+        const { part, at } = liked;
+        const found = passagesOf(await load(book, part)).find(
+          (p) => p.at === at,
+        );
+        if (found) pick = { ...found, part };
+        else used.add(part + "/" + at);
+      }
       while (!pick && parts.length) {
         const part = parts.at(-1);
-        const passages = shuffle(passagesOf(await load(book, part)), random);
+        const passages = shuffle(passagesOf(await load(book, part)), random)
+          .map((p) => ({ ...p, part }))
+          .filter(fresh);
         parts.pop();
         pick = passages.pop();
-        if (pick) pick = { ...pick, part };
-        pool.push(...passages.map((p) => ({ ...p, part })));
+        pool.push(...passages);
       }
-      pick ??= pool.splice(Math.floor(random() * pool.length), 1)[0];
+      while (!pick && pool.length) {
+        const [p] = pool.splice(Math.floor(random() * pool.length), 1);
+        if (fresh(p)) pick = p;
+      }
       queue.shift();
       if (!pick) continue;
+      used.add(pick.part + "/" + pick.at);
       queue.push(entry);
       return { book, ...pick };
     }

@@ -96,8 +96,8 @@ const { chromium } = require("playwright-core"),
     // Save, then visit another view and return to the same passage.
     const kept = await quote(3);
     const slide = p.locator(".short").nth(3);
-    await slide.locator("[aria-pressed]").click();
-    await p.waitForSelector('.short [aria-pressed="true"]');
+    await slide.locator('[aria-label="나중에 읽기"]').click();
+    await p.waitForSelector('.short [aria-label="저장 취소"]');
     await slide.locator(".name").click();
     await p.waitForSelector("#authorPage h1");
     await p.goBack();
@@ -116,12 +116,59 @@ const { chromium } = require("playwright-core"),
           r = line.getClientRects()[0];
         return r.left >= a.left - 1 && r.left < a.right;
       }, text);
-    await slide.getByText("여기서부터 읽기").click();
+    await slide.locator(".shortRead").click();
     await onScreen(kept.split("\n")[0].slice(0, 20));
     await p.goBack();
     await p.waitForSelector("#reader", { state: "hidden" });
     await at(3);
     assert.equal(await quote(3), kept);
+
+    // A guest signs up from the like button and the like goes through.
+    const like = slide.locator(".shortLike");
+    await like.click();
+    await p.getByRole("button", { name: "회원가입", exact: true }).click();
+    const name = "shorts" + Date.now();
+    await p.fill("#panel [name=name]", name);
+    await p.fill("#panel [name=password]", "example-test-1234");
+    await p.check("#panel input[type=checkbox]");
+    await p.locator("#panel form button.ds-btn--primary").click();
+    await p.getByRole("button", { name: "보관했어요" }).click();
+    await slide.locator('.shortLike[aria-pressed="true"]').waitFor();
+    assert.equal(await like.innerText(), "1");
+    await at(3);
+    assert.equal(await quote(3), kept);
+
+    const talk = slide.locator('[aria-label^="댓글"]');
+    await talk.click();
+    await p.fill("#panel [name=pen]", "밤독자");
+    await p.fill("#panel [name=text]", "<i>오래 남는</i> 문장이에요.");
+    await p.screenshot({ path: "work/comment-form.png" });
+    await p.getByRole("button", { name: "댓글 남기기" }).click();
+    await p.waitForSelector(".comment p");
+    assert.equal(
+      await p.innerText(".comment p"),
+      "<i>오래 남는</i> 문장이에요.",
+    );
+    assert.equal(await p.inputValue("#panel [name=pen]"), "밤독자");
+    await p.screenshot({ path: "work/comments.png" });
+    await p.keyboard.press("Escape");
+    assert.equal(await talk.innerText(), "1");
+    await p.screenshot({ path: "work/shorts-liked.png" });
+    await talk.click();
+    await p.locator(".comment").getByText("삭제").click();
+    await p.locator(".comment").getByText("정말 삭제").click();
+    await p.waitForSelector("text=첫 댓글을 남겨 보세요.");
+    await p.keyboard.press("Escape");
+    await like.click();
+    await slide.locator('.shortLike[aria-pressed="false"]').waitFor();
+    assert.equal(await like.innerText(), "");
+    await p.evaluate(() =>
+      fetch("/api/logout", {
+        method: "POST",
+        headers: { "X-Yeobaek": "1" },
+        body: "{}",
+      }),
+    );
 
     // A shared link starts at its passage, also on another device.
     await slide.locator('[aria-label="이 대목 링크 복사"]').click();
@@ -142,7 +189,11 @@ const { chromium } = require("playwright-core"),
     await p.reload();
     await p.goto(url);
     await p.waitForSelector(".short >> nth=1", { state: "attached" });
-    await p.locator(".short").first().getByText("이어 읽기").click();
+    await p
+      .locator(".short")
+      .first()
+      .locator(".shortRead:text-is('이어 읽기')")
+      .click();
     await p.waitForSelector("#reader[open] article p");
     assert.equal(await p.inputValue("#toc"), "8");
     await p.goBack();

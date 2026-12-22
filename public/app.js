@@ -21,6 +21,9 @@ const paths = {
   shorts: "M4 7.5h16v9H4z M7 3.5h10 M7 20.5h10",
   share:
     "M12 15V4 M7.5 8.5 12 4l4.5 4.5 M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5",
+  heart:
+    "M12 20.5C5 15.5 3 12 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3c0 3.2-2 6.7-9 11.7Z",
+  comment: "M4 4.5h16v12h-9l-5 4v-4H4Z",
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
@@ -354,6 +357,14 @@ const shorts = createShorts($("#shorts"), {
       dialog("대목 링크", el("code", url));
     }
   },
+  reactions: (b) => api("reactions/" + b.id),
+  signedIn(resume) {
+    if (!me.name) auth("login", resume);
+    return !!me.name;
+  },
+  like: ({ book, part, at }, on) => api("like", { id: book.id, part, at, on }),
+  failed: (e) => note(e.message),
+  comments: (item) => openComments(item).catch((e) => note(e.message)),
   missing: () => note("링크의 대목을 찾지 못해 다른 대목을 보여 드려요."),
 });
 for (const btn of document.querySelectorAll("[data-step]"))
@@ -366,6 +377,85 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   shorts.go(step);
 });
+
+function ago(created) {
+  const minutes = Math.floor((Date.now() / 1000 - created) / 60);
+  if (minutes < 1) return "방금";
+  if (minutes < 60) return minutes + "분 전";
+  if (minutes < 1440) return Math.floor(minutes / 60) + "시간 전";
+  if (minutes < 10080) return Math.floor(minutes / 1440) + "일 전";
+  return new Date(created * 1000).toLocaleDateString("ko");
+}
+async function openComments(item) {
+  const { book, part, at } = item;
+  const comments = await api(`comments/${book.id}/${part}/${at}`);
+  // The server lists the latest 100. Keep the full count beyond that.
+  if (comments.length < 100) item.reaction.comments = comments.length;
+  item.update();
+  const list = el("div", "", "comments");
+  if (!comments.length) list.append(el("p", "첫 댓글을 남겨 보세요."));
+  for (const c of comments) {
+    const row = el("section", "", "comment"),
+      head = el("div", "", "commentHead");
+    head.append(el("strong", c.name));
+    if (c.writer) head.append(el("span", "글쓴이", "commentWriter"));
+    head.append(el("small", ago(c.created)));
+    if (!c.mine)
+      head.append(
+        button(
+          "신고",
+          async () => {
+            if (!me.name) return auth("login", () => openComments(item));
+            await api("comment-report", { id: c.id });
+            note("댓글 신고를 접수했어요.");
+          },
+          "ghost",
+        ),
+      );
+    if (c.removable) {
+      const remove = button(
+        "삭제",
+        async () => {
+          if (remove.textContent === "삭제") {
+            remove.textContent = "정말 삭제";
+            return;
+          }
+          await api("comment-remove", { id: c.id });
+          await openComments(item);
+        },
+        "ghost",
+      );
+      head.append(remove);
+    }
+    row.append(head, el("p", c.text));
+    list.append(row);
+  }
+  let write;
+  if (me.name) {
+    write = submitForm("댓글 남기기", async ({ pen, text }) => {
+      await api("comment", { id: book.id, part, at, name: pen, text });
+      localStorage.commentName = pen;
+      await openComments(item);
+    });
+    write.prepend(
+      input("pen", "공개할 이름 · 20자 이내"),
+      input("text", "댓글 · 300자 이내", "textarea"),
+    );
+    Object.assign(write.elements.pen, {
+      maxLength: 20,
+      value: localStorage.commentName || "",
+    });
+    Object.assign(write.elements.text, { maxLength: 300, rows: 2 });
+  } else
+    write = button(
+      "로그인하고 댓글 쓰기",
+      () => auth("login", () => openComments(item)),
+      "primary",
+    );
+  dialog("댓글", list, write);
+  // Do not raise the phone keyboard over the comments.
+  $("#panel [data-close]").focus();
+}
 
 function render() {
   const mode = view();
@@ -1073,6 +1163,7 @@ function submitForm(label, fn, danger = false) {
   };
   return f;
 }
+// `publish` opens the editor afterwards. A function resumes another action.
 function auth(mode = "login", publish = false) {
   const login = mode === "login",
     signup = mode === "signup",
@@ -1082,7 +1173,8 @@ function auth(mode = "login", publish = false) {
     await identify();
     const done = () => {
       panel.close();
-      if (publish) editor.showModal();
+      if (typeof publish === "function") publish();
+      else if (publish) editor.showModal();
       else note("로그인했어요.");
     };
     if (result.recovery)
@@ -1136,7 +1228,7 @@ function auth(mode = "login", publish = false) {
     title,
     el(
       "p",
-      publish
+      publish === true
         ? "로그인하면 원고를 올려 무료로 책을 낼 수 있어요."
         : "다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.",
     ),
@@ -1153,8 +1245,10 @@ function auth(mode = "login", publish = false) {
 }
 async function identify() {
   const next = await api("me");
-  if (me.name !== next.name) resetEditor();
+  const switched = me.name !== next.name;
+  if (switched) resetEditor();
   me = next;
+  if (switched) shorts.reload();
   ls = me.name ? {} : localStorage;
   following = new Set(
     me.name ? me.following : JSON.parse(ls.following || "[]"),
@@ -1193,7 +1287,7 @@ function deleteAccount() {
     el(
       "p",
       me.name +
-        " 계정과 모든 출판물, 저장한 글 목록, 활동 기록을 삭제합니다. 되돌릴 수 없어요.",
+        " 계정과 모든 출판물, 저장한 글 목록, 좋아요, 댓글, 활동 기록을 삭제합니다. 되돌릴 수 없어요.",
     ),
     f,
     button("취소", account),
@@ -1282,7 +1376,7 @@ async function account() {
   );
 }
 async function admin() {
-  const { stats: s, reports } = await api("admin");
+  const { stats: s, reports, comments } = await api("admin");
   dialog(
     "운영 현황",
     el("strong", "4주 연속 활동 " + s.retained + " / 100명"),
@@ -1322,6 +1416,26 @@ async function admin() {
       card.append(el("strong", r.title), el("p", r.reason), row);
       return card;
     }),
+    el("strong", "신고된 댓글"),
+    ...comments.map((c) => {
+      const card = el("section", "", "manage"),
+        row = el("div", "", "ds-row");
+      const decide = (label, action) =>
+        button(label, async () => {
+          await api(action, { id: c.id });
+          await admin();
+        });
+      row.append(
+        decide("댓글 삭제", "comment-remove"),
+        decide("신고 종결", "comment-dismiss"),
+      );
+      card.append(
+        el("strong", c.name + " · 신고 " + c.reports + "건"),
+        el("p", c.text),
+        row,
+      );
+      return card;
+    }),
   );
 }
 $("#account").onclick = () => account().catch((e) => note(e.message));
@@ -1358,12 +1472,12 @@ function policy(back) {
     el("strong", "무료로 읽고 출판하기"),
     el(
       "p",
-      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
+      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 쇼츠에 남긴 댓글과 입력한 이름은 누구나 볼 수 있고, 아이디는 공개하지 않습니다. 댓글은 쓴 사람과 그 책을 올린 작가가 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서, 댓글은 댓글 창에서 신고하세요. 검토 후 공개가 중지되거나 삭제될 수 있습니다.",
     ),
     el("strong", "저장하는 정보"),
     el(
       "p",
-      "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 읽은 기록에서 삭제하면 해당 열람 정보는 추천에서도 제외됩니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
+      "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 좋아요와 댓글, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 읽은 기록에서 삭제하면 해당 열람 정보는 추천에서도 제외됩니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
     ),
     el(
       "p",

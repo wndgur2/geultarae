@@ -12,6 +12,7 @@ mod account;
 mod convert;
 mod limits;
 mod press;
+mod social;
 #[derive(Debug)]
 struct Failure(u16, String);
 type Result<T> = std::result::Result<T, Failure>;
@@ -155,6 +156,12 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                     |r| Ok(json!({"bio":r.get::<_,String>(0)?, "owner":r.get::<_,bool>(1)?})),
                 ).optional()?.ok_or_else(|| Failure(404, "공개된 작가 프로필이 없어요.".into()))
             }
+            _ if key.starts_with("reactions/") => {
+                social::reactions(&c, &key["reactions/".len()..], &user)
+            }
+            _ if key.starts_with("comments/") => {
+                social::comments(&c, &key["comments/".len()..], &user, admin)
+            }
             "admin" if admin => {
                 let reports = list(
                     &c,
@@ -166,7 +173,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                     AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.book=b.id)",
                     [],
                 )?;
-                Ok(json!({"stats":stats(&c)?,"reports":reports}))
+                Ok(json!({"stats":stats(&c)?,"reports":reports,"comments":social::reported(&c)?}))
             }
             _ => Err(Failure(404, "요청을 찾지 못했어요.".into())),
         };
@@ -207,6 +214,9 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
     }
     if user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
+    }
+    if key == "like" || key.starts_with("comment") {
+        return social::action(&c, key, &v, &user, admin);
     }
     press::action(&mut c, key, &v, &user, admin)
 }
