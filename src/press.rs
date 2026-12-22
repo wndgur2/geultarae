@@ -69,6 +69,9 @@ fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
     if v["rights"] != true {
         return Err("출판 권한을 확인해 주세요.".into());
     }
+    if v["license"] != true {
+        return Err("이용 허락을 확인해 주세요. 확인란이 없으면 페이지를 새로고침하세요.".into());
+    }
     let _slot = limits::slot()?;
     let data: String = c
         .query_row(
@@ -112,6 +115,10 @@ fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
     t.execute(
         "INSERT INTO books(id,user,created,meta,cover) VALUES(?,?,unixepoch(),?,?)",
         params![id, user, meta.to_string(), img],
+    )?;
+    t.execute(
+        "INSERT INTO consents VALUES(?,?,?,unixepoch())",
+        [user, id, TERMS],
     )?;
     {
         let mut stmt = t.prepare("INSERT INTO parts VALUES(?,?,?)")?;
@@ -216,6 +223,35 @@ pub fn action(c: &mut Db, key: &str, v: &V, user: &str, admin: bool) -> Result<V
             };
             if t.execute("UPDATE books SET visible=? WHERE id=? AND (NOT visible OR EXISTS(SELECT 1 FROM reports WHERE book=?))",params![visible,id,id])?!=1{return Err(missing())}
             t.execute("UPDATE reports SET closed=1 WHERE book=?", [id])?;
+            t.execute("DELETE FROM notices WHERE book=?", [id])?;
+            if !visible {
+                let reason = v["reason"].as_str().unwrap_or("");
+                if !matches!(
+                    reason,
+                    "저작권 침해 신고" | "명예훼손·사생활 침해 신고" | "금지된 내용"
+                ) {
+                    return Err("공개 중지 사유를 선택하세요.".into());
+                }
+                t.execute(
+                    "INSERT INTO notices(book,reason,created) VALUES(?,?,unixepoch())",
+                    [id, reason],
+                )?;
+            }
+        }
+        "appeal" => {
+            if !t.query_row(
+                "SELECT EXISTS(SELECT 1 FROM books WHERE id=? AND user=? AND NOT visible)",
+                [id, user],
+                |r| r.get::<_, bool>(0),
+            )? {
+                return Err(missing());
+            }
+            // Books hidden before notices existed have no row yet.
+            t.execute(
+                "INSERT INTO notices VALUES(?1,'금지된 내용',unixepoch(),?2,unixepoch())
+                 ON CONFLICT(book) DO UPDATE SET appeal=?2,appealed=unixepoch()",
+                [id, field(v, "reason", 500)?],
+            )?;
         }
         "report" | "activity" | "sync" => {
             let count = if sample {

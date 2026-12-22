@@ -241,14 +241,18 @@ article h2 {
   font-weight: 400;
   font-size: 16px;
 }
-#editor .rights {
+#editor .rights,
+#panel .rights {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 18px;
   font-weight: 500;
 }
-#rights {
+#panel .rights {
+  margin: 0;
+}
+.rights input {
   accent-color: var(--ds-accent);
   width: 20px;
   height: 20px;
@@ -317,8 +321,12 @@ footer {
   font-size: 14px;
   flex-wrap: wrap;
 }
-footer select {
+footer select,
+footer a {
   color: inherit;
+}
+footer a {
+  text-decoration: none;
 }
 #editor:has(fieldset:not([hidden])) .drop {
   flex-direction: row;
