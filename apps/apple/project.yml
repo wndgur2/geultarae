@@ -1,0 +1,69 @@
+# xcodegen generate --spec apps/apple/project.yml
+name: Yeobaek
+options:
+  bundleIdPrefix: cloud.samlee
+  deploymentTarget: { iOS: "18.0", macOS: "15.0" }
+  developmentLanguage: ko
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Yeobaek:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Sources
+      - Generated/swift
+      - Assets.xcassets
+      - path: ../../public/art/feed.webp
+        buildPhase: resources
+    dependencies:
+      - framework: Generated/YeobaekEngine.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.samlee.yeobaek
+        PRODUCT_NAME: Yeobaek
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: macOS.entitlements
+        OTHER_LDFLAGS: [-framework, SystemConfiguration, -framework, Security]
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: 여백
+        CFBundleName: 여백
+        CFBundleDevelopmentRegion: ko
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.books
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+  YeobaekTests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS, macOS]
+    sources: [Tests]
+    dependencies:
+      - target: Yeobaek
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.samlee.yeobaek.tests
+schemes:
+  Yeobaek:
+    build:
+      targets: { Yeobaek: all }
+    test:
+      targets: [YeobaekTests]
