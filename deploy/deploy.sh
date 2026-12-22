@@ -20,7 +20,7 @@ docker login ghcr.io -u github-actions --password-stdin >/dev/null 2>&1
 docker pull --quiet "$ref"
 [[ $(docker image inspect --format '{{.Architecture}}' "$ref") == arm64 ]]
 [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref") == "$sha" ]]
-[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$ref") == https://github.com/wndgur2/yeobaek ]]
+[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$ref") == https://github.com/wndgur2/geultarae ]]
 previous=$(docker compose images -q app)
 test -n "$previous"
 docker compose exec -T app sh ./backup.sh
