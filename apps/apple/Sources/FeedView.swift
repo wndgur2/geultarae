@@ -10,6 +10,9 @@ struct FeedView: View {
   @State private var query = ""
   @State private var showsAccount = false
   @State private var showsSettings = false
+  @State private var showsEditor = false
+  /// Signing in was only a step on the way to publishing.
+  @State private var wantsToPublish = false
 
   private struct Request: Equatable {
     var version: Int
@@ -36,7 +39,7 @@ struct FeedView: View {
           .labelsHidden()
           .padding(.horizontal)
         }
-        genres
+        GenreBar(genre: $genre)
         if feed == .following { followed }
         if let books {
           if books.isEmpty {
@@ -66,6 +69,17 @@ struct FeedView: View {
         }
       #endif
       ToolbarItem(placement: .primaryAction) {
+        Button("글 올리기", systemImage: "plus") {
+          if model.account.name == nil {
+            wantsToPublish = true
+            showsAccount = true
+          } else {
+            showsEditor = true
+          }
+        }
+        .accessibilityIdentifier("publish")
+      }
+      ToolbarItem(placement: .primaryAction) {
         Button(model.account.name ?? "로그인", systemImage: "person.crop.circle") {
           showsAccount = true
         }
@@ -81,7 +95,13 @@ struct FeedView: View {
         #endif
       }
     }
-    .sheet(isPresented: $showsAccount) { AccountView() }
+    .sheet(isPresented: $showsAccount) {
+      if wantsToPublish && model.account.name != nil { showsEditor = true }
+      wantsToPublish = false
+    } content: {
+      AccountView()
+    }
+    .sheet(isPresented: $showsEditor) { PublishSheet() }
     #if os(iOS)
       .sheet(isPresented: $showsSettings) { SettingsSheet() }
     #endif
@@ -92,7 +112,28 @@ struct FeedView: View {
     }
   }
 
-  private var genres: some View {
+  @ViewBuilder private var followed: some View {
+    // Reading the version makes this follow changes.
+    let authors = model.version >= 0 ? model.engine.followed() : []
+    if !authors.isEmpty {
+      ScrollView(.horizontal) {
+        HStack(spacing: 16) {
+          ForEach(authors, id: \.id) { author in
+            NavigationLink(author.name, value: AuthorLink(id: author.id))
+          }
+        }
+        .padding(.horizontal)
+      }
+      .scrollIndicators(.hidden)
+    }
+  }
+}
+
+struct GenreBar: View {
+  @Binding var genre: String?
+  @Environment(Model.self) private var model
+
+  var body: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 8) {
         chip("전체", nil)
@@ -112,22 +153,6 @@ struct FeedView: View {
       .frame(minHeight: 36)
       .background(genre == value ? Color.brand : Color.chip, in: .capsule)
       .accessibilityAddTraits(genre == value ? .isSelected : [])
-  }
-
-  @ViewBuilder private var followed: some View {
-    // Reading the version makes this follow changes.
-    let authors = model.version >= 0 ? model.engine.followed() : []
-    if !authors.isEmpty {
-      ScrollView(.horizontal) {
-        HStack(spacing: 16) {
-          ForEach(authors, id: \.id) { author in
-            NavigationLink(author.name, value: AuthorLink(id: author.id))
-          }
-        }
-        .padding(.horizontal)
-      }
-      .scrollIndicators(.hidden)
-    }
   }
 }
 
@@ -215,29 +240,25 @@ extension Model {
 struct AuthorView: View {
   let id: String
   @Environment(Model.self) private var model
-  @State private var introduction = ""
+  @State private var profile: Profile?
+  @State private var isMissing = false
+  @State private var genre: String?
+  @State private var query = ""
+  @State private var edits = false
 
   var body: some View {
     let author = model.version >= 0 ? model.engine.author(id: id) : nil
     ScrollView {
       if let author {
         VStack(alignment: .leading, spacing: 14) {
-          VStack(alignment: .leading, spacing: 10) {
-            Text(
-              author.genres.joined(separator: " · ") + " / 출간작 \(author.books.count)권"
-                + (author.fictional ? " / 글타래 가상 작가" : "")
-            )
-            .font(.subheadline)
-            .foregroundStyle(Color.faint)
-            Text(introduction)
-            Button(author.following ? "구독 중" : "구독") {
-              Task { await model.follow(author) }
-            }
-            .buttonStyle(.bordered)
-            .tint(.brand)
+          about(author).padding(.horizontal)
+          GenreBar(genre: $genre)
+          let books = model.engine.works(author: id, genre: genre, query: query)
+          if books.isEmpty {
+            ContentUnavailableView("이 조건에 맞는 글이 없어요.", systemImage: "magnifyingglass")
+          } else {
+            BookGrid(books: books)
           }
-          .padding(.horizontal)
-          BookGrid(books: author.books)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical)
@@ -247,11 +268,74 @@ struct AuthorView: View {
     }
     .background(Color.paper)
     .navigationTitle(author?.name ?? "작가")
+    .searchable(text: $query, prompt: "이 작가의 책 검색")
     .toolbar {
       ShareLink(item: URL(string: model.engine.authorLink(id: id))!)
     }
-    .task {
-      introduction = (try? await model.work { [id] in try $0.introduction(author: id) }) ?? ""
+    .sheet(isPresented: $edits) {
+      IntroductionEditor(author: id, introduction: profile?.introduction ?? "") {
+        profile?.introduction = $0
+      }
     }
+    // Signing in can make this the reader's own profile.
+    .task(id: model.account.name) { await load() }
+  }
+
+  private func load() async {
+    let found = try? await model.work { [id] in try $0.profile(author: id) }
+    if let found { profile = found }
+    isMissing = profile == nil
+  }
+
+  private func about(_ author: Author) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(
+        author.genres.joined(separator: " · ") + " / 출간작 \(author.books.count)권"
+          + (author.fictional ? " / 글타래 가상 작가" : "")
+      )
+      .font(.subheadline)
+      .foregroundStyle(Color.faint)
+      Text(profile?.introduction ?? "")
+      if isMissing { Button("소개 다시 불러오기") { Task { await load() } } }
+      HStack {
+        Button(author.following ? "구독 중" : "구독") {
+          Task { await model.follow(author) }
+        }
+        if profile?.mine == true { Button("소개 수정") { edits = true } }
+      }
+      .buttonStyle(.bordered)
+      .tint(.brand)
+    }
+  }
+}
+
+private struct IntroductionEditor: View {
+  let author: String
+  @State var introduction: String
+  let saved: (String) -> Void
+  @Environment(Model.self) private var model
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        TextField("공개 작가 소개 · 300자 이내", text: $introduction, axis: .vertical)
+          .lineLimit(4...10)
+          .limit($introduction, to: 300)
+        SubmitButton("소개 저장") {
+          let (author, text) = (author, introduction)
+          try await model.work { try $0.setIntroduction(author: author, introduction: text) }
+          saved(text.trimmingCharacters(in: .whitespacesAndNewlines))
+          dismiss()
+        }
+      }
+      .formStyle(.grouped)
+      .navigationTitle("작가 소개 수정")
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
+      }
+    }
+    .tint(.brand)
+    .frame(minWidth: 340, minHeight: 320)
   }
 }

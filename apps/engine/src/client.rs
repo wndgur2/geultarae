@@ -54,6 +54,23 @@ impl Client {
         serde_json::from_slice(&self.read(answer, true)?).map_err(|_| EngineError::Offline)
     }
 
+    /// Sends a manuscript in the given format to `/api/import`.
+    pub fn upload(&self, account: &str, format: &str, data: &[u8]) -> Result<Value> {
+        let answer = self
+            .agent
+            .post(format!("{}/api/import", self.site))
+            .config()
+            // The server may take fifteen seconds to read a PDF.
+            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .build()
+            .header("Cookie", self.cookie())
+            .header("X-Yeobaek", "1")
+            .header("X-Account", account)
+            .header("X-Format", format)
+            .send(data);
+        serde_json::from_slice(&self.read(answer, true)?).map_err(|_| EngineError::Offline)
+    }
+
     fn cookie(&self) -> String {
         self.store
             .read("session")

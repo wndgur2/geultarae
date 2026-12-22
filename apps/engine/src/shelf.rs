@@ -34,6 +34,8 @@ pub struct Shelf {
     pub name: String,
     pub items: BTreeMap<String, Item>,
     pub following: Vec<String>,
+    #[serde(default)]
+    pub admin: bool,
     /// A book read since the weekly activity was last reported.
     #[serde(default)]
     pub active: Option<String>,
@@ -70,6 +72,7 @@ impl Shelf {
 
     /// Takes over the server's `/api/me`, except for what it hasn't seen yet.
     pub fn merge(&mut self, me: &Value) {
+        self.admin = me["admin"] == true;
         self.following = me["following"]
             .as_array()
             .into_iter()

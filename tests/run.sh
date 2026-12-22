@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+node tests/parity.mjs
 node tests/originals.mjs
 node tests/recommend.mjs
 node tests/passages.mjs

@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AmpStories
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bookmark
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cloud.samlee.yeobaek.engine.Book
 import cloud.samlee.yeobaek.engine.Feed
+import cloud.samlee.yeobaek.engine.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +99,7 @@ fun FeedScreen(
     model: Model,
     open: (String, List<String>) -> Unit,
     showAuthor: (String) -> Unit,
+    publish: () -> Unit,
     showAccount: () -> Unit,
     showSettings: () -> Unit,
     showShorts: () -> Unit,
@@ -125,6 +129,7 @@ fun FeedScreen(
                         searches = !searches
                         query = ""
                     }) { Icon(Icons.Outlined.Search, "검색") }
+                    IconButton(publish, Modifier.testTag("publish")) { Icon(Icons.Outlined.Add, "글 올리기") }
                     IconButton(showAccount, Modifier.testTag("account")) {
                         Icon(Icons.Outlined.AccountCircle, model.account.name?.let { "$it 계정" } ?: "로그인")
                     }
@@ -333,9 +338,18 @@ fun AuthorScreen(model: Model, id: String, open: (String, List<String>) -> Unit,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val author = remember(model.version, id) { model.engine.author(id) }
-    var introduction by rememberSaveable(id) { mutableStateOf("") }
+    var profile by remember(id) { mutableStateOf<Profile?>(null) }
+    var genre by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var query by rememberSaveable(id) { mutableStateOf("") }
+    var edits by rememberSaveable(id) { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(id) { attempt { introduction = model.engine.introduction(id) } }
+    val books = remember(model.version, id, genre, query) { model.engine.works(id, genre, query) }
+    // Signing in can make this the reader's own profile.
+    var isMissing by remember(id) { mutableStateOf(false) }
+    suspend fun load() {
+        isMissing = attempt { profile = model.engine.profile(id) } != null && profile == null
+    }
+    LaunchedEffect(id, model.account.name) { load() }
 
     Scaffold(
         topBar = {
@@ -353,7 +367,7 @@ fun AuthorScreen(model: Model, id: String, open: (String, List<String>) -> Unit,
         },
     ) { insets ->
         Box(Modifier.padding(insets)) {
-            BookGrid(model, author?.books.orEmpty(), open, showAuthor = null) {
+            BookGrid(model, books, open, showAuthor = null) {
                 wide("author") {
                     if (author == null) {
                         Text("공개된 작품이 없는 작가입니다.")
@@ -365,17 +379,75 @@ fun AuthorScreen(model: Model, id: String, open: (String, List<String>) -> Unit,
                                 if (author.fictional) " / 글타래 가상 작가" else "",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(introduction)
+                        Text(profile?.introduction.orEmpty())
+                        if (isMissing) TextButton({ scope.launch { load() } }) { Text("소개 다시 불러오기") }
                         val follow: () -> Unit = { scope.launch { failure = model.follow(author) } }
-                        if (author.following) {
-                            OutlinedButton(follow) { Text("구독 중") }
-                        } else {
-                            Button(follow) { Text("구독") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (author.following) {
+                                OutlinedButton(follow) { Text("구독 중") }
+                            } else {
+                                Button(follow) { Text("구독") }
+                            }
+                            if (profile?.mine == true) {
+                                OutlinedButton({ edits = true }) { Text("소개 수정") }
+                            }
                         }
                         failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        OutlinedTextField(
+                            query, { query = it }, Modifier.fillMaxWidth(),
+                            placeholder = { Text("이 작가의 책 검색") }, singleLine = true,
+                        )
+                        Genres(model.engine.genres(), genre) { genre = it }
+                        if (books.isEmpty()) {
+                            Text(NO_MATCH, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
         }
     }
+    profile?.takeIf { edits }?.let { shown ->
+        IntroductionDialog(model, id, shown.introduction, { edits = false }) {
+            profile = shown.copy(introduction = it.trim())
+            edits = false
+        }
+    }
+}
+
+@Composable
+private fun IntroductionDialog(
+    model: Model,
+    author: String,
+    introduction: String,
+    close: () -> Unit,
+    saved: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf(introduction) }
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("작가 소개 수정") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    text, { text = it.limit(300) },
+                    label = { Text("공개 작가 소개 · 300자 이내") }, minLines = 4, maxLines = 8,
+                )
+                failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                busy = true
+                scope.launch {
+                    failure = attempt { model.engine.setIntroduction(author, text) }
+                    busy = false
+                    if (failure == null) saved(text)
+                }
+            }, enabled = !busy) { Text("소개 저장") }
+        },
+        dismissButton = { TextButton(close) { Text("취소") } },
+    )
 }

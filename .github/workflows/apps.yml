@@ -28,7 +28,9 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: apps
+          workspaces: |
+            .
+            apps
           cache-on-failure: true
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -51,7 +53,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Read a book in the emulator
+      - name: Start a server to publish on
+        run: apps/test-server.sh
+      - name: Use the app in the emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
@@ -90,20 +94,24 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          workspaces: apps
+          workspaces: |
+            .
+            apps
           cache-on-failure: true
       - name: Build the engine
         run: |
           brew install --quiet xcodegen
           apps/apple/build-engine.sh
           xcodegen generate --spec apps/apple/project.yml
-      - name: Read a book on iPhone
+      - name: Start a server to publish on
+        run: apps/test-server.sh
+      - name: Use the app on iPhone
         working-directory: apps/apple
         run: |
           xcodebuild test -quiet -project Yeobaek.xcodeproj -scheme Yeobaek \
             -destination 'platform=iOS Simulator,name=iPhone 17' ARCHS=arm64 \
             -derivedDataPath build -resultBundlePath build/iphone.xcresult
-      - name: Read a book on Mac
+      - name: Use the app on Mac
         if: success() || failure()
         working-directory: apps/apple
         run: |

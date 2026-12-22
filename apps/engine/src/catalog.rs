@@ -38,6 +38,16 @@ impl Listing {
             .chars()
             .fold(0, |hue, c| (hue * 31 + c as u32) % 360)
     }
+    /// Whether the title, author or opening words contain `query`.
+    pub fn matches(&self, genre: Option<&str>, query: &str) -> bool {
+        let text = || {
+            let intro = self.intro();
+            let opening = crate::recommend::prefix(&intro, 170);
+            format!("{} {} {opening}", self.title, self.author)
+        };
+        genre.is_none_or(|genre| genre == self.genre)
+            && (query.is_empty() || text().to_lowercase().contains(&query.to_lowercase()))
+    }
 }
 
 /// The nine books that ship with every client, in display order.

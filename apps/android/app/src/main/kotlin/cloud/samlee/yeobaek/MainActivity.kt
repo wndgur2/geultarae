@@ -86,6 +86,9 @@ fun YeobaekTheme(dark: Boolean, content: @Composable () -> Unit) {
 private fun Screens(model: Model) {
     var author by rememberSaveable { mutableStateOf<String?>(null) }
     var showsAccount by rememberSaveable { mutableStateOf(false) }
+    var showsAdmin by rememberSaveable { mutableStateOf(false) }
+    /** Signing in was only a step on the way to publishing. */
+    var wantsToPublish by rememberSaveable { mutableStateOf(false) }
     var showsSettings by rememberSaveable { mutableStateOf(false) }
     var showsShorts by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -112,8 +115,22 @@ private fun Screens(model: Model) {
             val passage = place?.let { (part, paragraph) -> Place(part, paragraph) }
             ReaderScreen(model, opened.first(), opened.drop(1), passage, close)
         }
-        showsAccount -> {
-            AccountScreen(model) { showsAccount = false }
+        model.editor != null -> model.editor?.let { EditorScreen(model, it) }
+        showsAdmin -> {
+            BackHandler { showsAdmin = false }
+            AdminScreen(model, { open(it, listOf()) }) { showsAdmin = false }
+        }
+        showsAccount -> AccountScreen(
+            model,
+            showAuthor = {
+                showsAccount = false
+                author = it
+            },
+            showAdmin = { showsAdmin = true },
+        ) {
+            showsAccount = false
+            if (wantsToPublish && model.account.name != null) model.editor = Editor(null)
+            wantsToPublish = false
         }
         showsSettings -> {
             BackHandler { showsSettings = false }
@@ -142,6 +159,14 @@ private fun Screens(model: Model) {
             FeedScreen(
                 model, open,
                 showAuthor = { author = it },
+                publish = {
+                    if (model.account.name == null) {
+                        wantsToPublish = true
+                        showsAccount = true
+                    } else {
+                        model.editor = Editor(null)
+                    }
+                },
                 showAccount = { showsAccount = true },
                 showSettings = { showsSettings = true },
                 showShorts = { showsShorts = true },

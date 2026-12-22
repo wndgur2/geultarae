@@ -8,7 +8,11 @@ final class Model {
   /// Grows whenever feeds may look different.
   private(set) var version = 0
   private(set) var offline = false
+  /// Grows when a cover was replaced under the same book.
+  var coverEdits = 0
   var notice: String?
+  /// Text that tests publish, as they can't choose a file.
+  let testManuscript: String?
 
   init() {
     #if DEBUG
@@ -16,6 +20,7 @@ final class Model {
     #else
       let environment: [String: String] = [:]
     #endif
+    testManuscript = environment["YB_MANUSCRIPT"]
     let folder = URL.applicationSupportDirectory
       .appending(path: environment["YB_FOLDER"] ?? "engine")
     do {
@@ -75,6 +80,25 @@ struct Reading: Identifiable, Hashable {
     var paragraph: UInt32
   }
   let id: ID
+}
+
+extension Int64 {
+  /// A time from the server as a Korean date.
+  var day: String {
+    let style = Date.FormatStyle(date: .numeric, time: .omitted, locale: Locale(identifier: "ko"))
+    return Date(timeIntervalSince1970: TimeInterval(self)).formatted(style)
+  }
+}
+
+extension View {
+  /// Cuts off what the server would refuse as too long.
+  func limit(_ text: Binding<String>, to count: Int) -> some View {
+    onChange(of: text.wrappedValue) { _, new in
+      if new.unicodeScalars.count > count {
+        text.wrappedValue = String(String.UnicodeScalarView(new.unicodeScalars.prefix(count)))
+      }
+    }
+  }
 }
 
 extension Error {

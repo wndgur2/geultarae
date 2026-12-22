@@ -1,0 +1,383 @@
+{
+  "app.js api activity": {
+    "apple": ".settle(",
+    "android": ".settle("
+  },
+  "app.js api sync": {
+    "apple": ".settle(",
+    "android": ".settle("
+  },
+  "app.js api profile": {
+    "apple": ".setIntroduction(",
+    "android": ".setIntroduction("
+  },
+  "app.js api subscribe": {
+    "apple": ".follow(",
+    "android": ".follow("
+  },
+  "app.js api authors": {
+    "apple": ".profile(",
+    "android": ".profile("
+  },
+  "app.js api import": {
+    "apple": ".importManuscript(",
+    "android": ".importManuscript("
+  },
+  "app.js api edit": {
+    "apple": ".editBook(",
+    "android": ".editBook("
+  },
+  "app.js api publish": {
+    "apple": ".publish(",
+    "android": ".publish("
+  },
+  "app.js api appeal": {
+    "apple": ".appeal(",
+    "android": ".appeal("
+  },
+  "app.js api me": {
+    "apple": ".account(",
+    "android": ".account("
+  },
+  "app.js api remove": {
+    "apple": ".removeBook(",
+    "android": ".removeBook("
+  },
+  "app.js api disconnect": {
+    "apple": ".disconnect(",
+    "android": ".disconnect("
+  },
+  "app.js api admin": {
+    "apple": ".overview(",
+    "android": ".overview("
+  },
+  "app.js api moderate": {
+    "apple": ".moderate(",
+    "android": ".moderate("
+  },
+  "app.js api report": {
+    "apple": ".report(",
+    "android": ".report("
+  },
+  "app.js api books": {
+    "apple": ".refresh(",
+    "android": ".refresh("
+  },
+  "app.js button 취소": {
+    "apple": "\"취소\"",
+    "android": "\"취소\""
+  },
+  "app.js button 소개 저장": {
+    "apple": "\"소개 저장\"",
+    "android": "\"소개 저장\""
+  },
+  "app.js button 소개 수정": {
+    "apple": "\"소개 수정\"",
+    "android": "\"소개 수정\""
+  },
+  "app.js button 소개 다시 불러오기": {
+    "apple": "\"소개 다시 불러오기\"",
+    "android": "\"소개 다시 불러오기\""
+  },
+  "app.js button 다음 글 읽기": {
+    "apple": "\"다음 글 읽기\"",
+    "android": "\"다음 글 읽기\""
+  },
+  "app.js button 다시 공개 요청": {
+    "apple": "\"다시 공개 요청\"",
+    "android": "\"다시 공개 요청\""
+  },
+  "app.js button 보관했어요": {
+    "apple": "\"보관했어요\"",
+    "android": "\"보관했어요\""
+  },
+  "app.js button 영구 삭제": {
+    "apple": "\"영구 삭제\"",
+    "android": "\"영구 삭제\""
+  },
+  "app.js button 연결 끊기": {
+    "apple": "\"연결 끊기\"",
+    "android": "\"연결 끊기\""
+  },
+  "app.js button 새 글 올리기": {
+    "apple": "\"새 글 올리기\"",
+    "android": "\"새 글 올리기\""
+  },
+  "app.js button 운영 현황과 신고 관리": {
+    "apple": "\"운영 현황과 신고 관리\"",
+    "android": "\"운영 현황과 신고 관리\""
+  },
+  "app.js button 로그아웃": {
+    "apple": "\"로그아웃\"",
+    "android": "\"로그아웃\""
+  },
+  "app.js button 회원 탈퇴": {
+    "apple": "\"회원 탈퇴\"",
+    "android": "\"회원 탈퇴\""
+  },
+  "app.js button 본문 확인": {
+    "apple": "\"본문 확인\"",
+    "android": "\"본문 확인\""
+  },
+  "app.js button 공개 중지": {
+    "apple": "\"공개 중지\"",
+    "android": "\"공개 중지\""
+  },
+  "app.js button 저작권 침해": {
+    "apple": "\"저작권 침해\"",
+    "android": "\"저작권 침해\""
+  },
+  "app.js button 명예훼손·사생활 침해": {
+    "apple": "\"명예훼손·사생활 침해\"",
+    "android": "\"명예훼손·사생활 침해\""
+  },
+  "app.js button 금지된 내용": {
+    "apple": "\"금지된 내용\"",
+    "android": "\"금지된 내용\""
+  },
+  "app.js button 신고 종결": {
+    "apple": "\"신고 종결\"",
+    "android": "\"신고 종결\""
+  },
+  "app.js button 다시 공개": {
+    "apple": "\"다시 공개\"",
+    "android": "\"다시 공개\""
+  },
+  "app.js button 신고 제출": {
+    "apple": "\"신고 제출\"",
+    "android": "\"신고 제출\""
+  },
+  "app.js button 삭제": {
+    "apple": "\"책 삭제\"",
+    "android": "\"책 삭제\""
+  },
+  "app.js button 프로필 공유": {
+    "apple": ".authorLink(",
+    "android": ".authorLink("
+  },
+  "app.js button 코드 복사": {
+    "apple": "\"코드 보관하기\"",
+    "android": "\"코드 보관하기\""
+  },
+  "app.js button 비밀번호를 잊었어요": {
+    "apple": "\"비밀번호 재설정\"",
+    "android": "\"비밀번호 재설정\""
+  },
+  "app.js button 계정과 출판물 영구 삭제": {
+    "apple": ".deleteAccount(",
+    "android": ".deleteAccount("
+  },
+  "app.js button 정보 수정": {
+    "apple": "EditorView(book)",
+    "android": "Editor(book)"
+  },
+  "app.js button 홈으로": {
+    "apple": "case .home: \"홈\"",
+    "android": "Look(\"홈\""
+  },
+  "app.js button 목록으로": {
+    "apple": "\"닫기\", systemImage: \"chevron.left\"",
+    "android": "\"목록으로 돌아가기\""
+  },
+  "app.js input bio": {
+    "apple": "\"공개 작가 소개 · 300자 이내\"",
+    "android": "\"공개 작가 소개 · 300자 이내\""
+  },
+  "app.js input reason": {
+    "apple": "\"신고 사유 · 500자 이내\"",
+    "android": "\"신고 사유 · 500자 이내\""
+  },
+  "app.js input name": {
+    "apple": "\"아이디 · 영문, 숫자, 밑줄 3~32자\"",
+    "android": "\"아이디 · 영문, 숫자, 밑줄 3~32자\""
+  },
+  "app.js input code": {
+    "apple": "\"복구 코드\"",
+    "android": "\"복구 코드\""
+  },
+  "app.js input password": {
+    "apple": "\"새 비밀번호 · 12자 이상\"",
+    "android": "\"새 비밀번호 · 12자 이상\""
+  },
+  "app.js input confirm": {
+    "webOnly": "앱은 로그인한 계정의 아이디를 보여 주고 비밀번호로만 확인합니다."
+  },
+  "authorize.html": {
+    "webOnly": "AI 앱이 브라우저에서 여는 연결 승인 화면입니다."
+  },
+  "authorize.js": {
+    "webOnly": "AI 앱이 브라우저에서 여는 연결 승인 화면입니다."
+  },
+  "connect.html": {
+    "apple": ".connectLink(",
+    "android": ".connectLink("
+  },
+  "feed.js button 기록 삭제": {
+    "apple": "\"기록 삭제\"",
+    "android": "\"기록 삭제\""
+  },
+  "index.html input aria-label=제목, 작가, 첫 문장 검색": {
+    "apple": "\"제목, 작가, 첫 문장 검색\"",
+    "android": "\"제목, 작가, 첫 문장 검색\""
+  },
+  "index.html button id=publish": {
+    "apple": "\"publish\"",
+    "android": "\"publish\""
+  },
+  "index.html button id=account": {
+    "apple": "\"account\"",
+    "android": "\"account\""
+  },
+  "index.html button id=shortsBack": {
+    "apple": "\"쇼츠 나가기\"",
+    "android": "\"쇼츠 나가기\""
+  },
+  "index.html button id=shortsMore": {
+    "apple": "\"대목 메뉴\"",
+    "android": "\"대목 메뉴\""
+  },
+  "index.html button data-short=save": {
+    "apple": "\"저장하기\", systemImage",
+    "android": "\"저장하기\""
+  },
+  "index.html button data-short=share": {
+    "apple": ".passageLink(",
+    "android": ".passageLink("
+  },
+  "index.html button data-step=-1": {
+    "apple": "\"이전 대목\"",
+    "android": "VerticalPager("
+  },
+  "index.html button data-step=1": {
+    "apple": "\"다음 대목\"",
+    "android": "VerticalPager("
+  },
+  "index.html button id=more": {
+    "apple": "LazyVGrid(",
+    "android": "LazyVerticalGrid("
+  },
+  "index.html input id=file": {
+    "apple": ".fileImporter(",
+    "android": "OpenDocument()"
+  },
+  "index.html input id=photo": {
+    "apple": "PhotosPicker(",
+    "android": "PickVisualMedia()"
+  },
+  "index.html input name=title": {
+    "apple": "\"제목\"",
+    "android": "\"제목\""
+  },
+  "index.html input name=author": {
+    "apple": "\"작가명\"",
+    "android": "\"작가명\""
+  },
+  "index.html select name=genre": {
+    "apple": "$details.genre",
+    "android": "copy(genre = genre)"
+  },
+  "index.html textarea name=description": {
+    "apple": "\"글 소개 · 800자 이내\"",
+    "android": "\"글 소개 · 800자 이내\""
+  },
+  "index.html input id=rights": {
+    "apple": "\"이 원고와 표지를 무료로 공개할 권리가 있습니다.\"",
+    "android": "\"이 원고와 표지를 무료로 공개할 권리가 있습니다.\""
+  },
+  "index.html input id=license": {
+    "apple": "일부를 쇼츠와 추천에 발췌하고",
+    "android": "일부를 쇼츠와 추천에 발췌하고"
+  },
+  "index.html button class=primary ds-btn ds-btn--primary": {
+    "apple": "\"무료로 출판하기\"",
+    "android": "\"무료로 출판하기\""
+  },
+  "index.html button id=smaller": {
+    "apple": "\"글자 줄이기\"",
+    "android": "\"글자 줄이기\""
+  },
+  "index.html button id=larger": {
+    "apple": "\"글자 키우기\"",
+    "android": "\"글자 키우기\""
+  },
+  "index.html button id=keep": {
+    "apple": ".setSaved(",
+    "android": ".setSaved("
+  },
+  "index.html select id=toc": {
+    "apple": "\"목차\"",
+    "android": "\"목차\""
+  },
+  "index.html button data-columns=1": {
+    "apple": "\"한 쪽 보기\"",
+    "android": "\"한 쪽 보기\""
+  },
+  "index.html button data-columns=2": {
+    "apple": "\"두 쪽 보기\"",
+    "android": "\"두 쪽 보기\""
+  },
+  "index.html button id=share": {
+    "apple": ".bookLink(",
+    "android": ".bookLink("
+  },
+  "index.html button id=report": {
+    "apple": "\"신고\"",
+    "android": "\"신고\""
+  },
+  "index.html button id=prev": {
+    "apple": "turn(-1)",
+    "android": "turn(-1)"
+  },
+  "index.html button id=next": {
+    "apple": "turn(1)",
+    "android": "turn(1)"
+  },
+  "index.html select id=theme": {
+    "apple": "\"theme\"",
+    "android": "\"theme-"
+  },
+  "index.html link #home": {
+    "apple": "\"홈\"",
+    "android": "\"홈\""
+  },
+  "index.html link #shorts": {
+    "apple": "\"쇼츠\"",
+    "android": "\"쇼츠\""
+  },
+  "index.html link #new": {
+    "apple": "\"최신\"",
+    "android": "\"최신\""
+  },
+  "index.html link #following": {
+    "apple": "\"구독\"",
+    "android": "\"구독\""
+  },
+  "index.html link #history": {
+    "apple": "\"읽은 기록\"",
+    "android": "\"읽은 기록\""
+  },
+  "index.html link #library": {
+    "apple": "\"저장함\"",
+    "android": "\"저장함\""
+  },
+  "index.html link /terms.html#license": {
+    "apple": "#license",
+    "android": "#license"
+  },
+  "index.html link /connect.html": {
+    "apple": "\"AI에서 읽고 쓰기\"",
+    "android": "\"AI에서 읽고 쓰기\""
+  },
+  "index.html link /terms.html": {
+    "apple": ".termsLink(",
+    "android": ".termsLink("
+  },
+  "index.html link /privacy.html": {
+    "apple": ".privacyLink(",
+    "android": ".privacyLink("
+  },
+  "index.html link /copyright.html": {
+    "apple": ".copyrightLink(",
+    "android": ".copyrightLink("
+  }
+}

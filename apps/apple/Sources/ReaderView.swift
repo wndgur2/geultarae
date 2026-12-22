@@ -358,8 +358,9 @@ struct ReportView: View {
         if model.account.name == nil {
           Text("신고하려면 목록 화면에서 먼저 로그인해 주세요.")
         } else {
-          Section("저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요.") {
+          Section("저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요. 처리 결과는 계정 화면에 표시돼요.") {
             TextField("신고 사유 · 500자 이내", text: $reason, axis: .vertical).lineLimit(4...8)
+              .limit($reason, to: 500)
           }
           SubmitButton("신고 제출", disabled: reason.isEmpty) {
             try await model.work { [book, reason] in try $0.report(id: book, reason: reason) }

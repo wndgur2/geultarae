@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -21,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,7 +95,18 @@ fun SettingsScreen(model: Model, close: () -> Unit) {
                 fontSize = settings.fontSize.sp,
                 lineHeight = 1.9.em,
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .testTag("spread")
+                    .toggleable(settings.spread, role = Role.Switch) { settings.spread = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("넓은 화면에서 두 쪽 보기", Modifier.weight(1f))
+                Switch(settings.spread, null)
+            }
             Heading("정보")
+            TextButton({ browser.openUri(model.engine.connectLink()) }) { Text("AI에서 읽고 쓰기") }
             LegalLinks(model)
             TextButton({ browser.openUri(model.engine.siteLink()) }) { Text("웹에서 글타래 열기") }
             val version = remember {

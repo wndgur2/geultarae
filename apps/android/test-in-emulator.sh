@@ -8,6 +8,7 @@ results=app/build/outputs/androidTest-results
 for _ in 1 2; do
   # A new emulator may restart its services shortly after it says it is ready.
   timeout 120 bash -c 'until adb shell pm path android && sleep 10 && adb shell pm path android; do sleep 3; done' >/dev/null
+  adb reverse tcp:4173 tcp:4173 # to the server that apps/test-server.sh started
   rm -rf "$results"
   # Everything is built by now, so a small heap is enough beside the emulator.
   ./gradlew --console=plain -Dorg.gradle.jvmargs=-Xmx1g connectedDebugAndroidTest

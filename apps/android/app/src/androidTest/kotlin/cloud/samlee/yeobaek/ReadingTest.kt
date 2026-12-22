@@ -1,6 +1,5 @@
 package cloud.samlee.yeobaek
 
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -8,10 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,13 +19,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
 
 /** Reads a built-in book without a connection. */
 @OptIn(ExperimentalTestApi::class)
@@ -38,11 +33,11 @@ class ReadingTest {
     @Test
     fun readsAndResumes() {
         screen.waitUntilAtLeastOneExists(hasTestTag("book-s0"), 30_000)
-        capture("feed")
+        screen.capture("feed")
         screen.onNodeWithTag("book-s0").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
         assertTrue(description("page").contains("소리가 돌아오는 곳"))
-        capture("reader")
+        screen.capture("reader")
         val first = description("page")
         screen.onNodeWithTag("next").performClick()
         screen.waitUntil(10_000) { description("page") != first }
@@ -55,7 +50,7 @@ class ReadingTest {
             screen.onAllNodes(hasTestTag("book-s0")).fetchSemanticsNodes().isNotEmpty() &&
                 description("book-s0").contains("이어 읽기")
         }
-        capture("history")
+        screen.capture("history")
         screen.onNodeWithTag("book-s0").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
         assertEquals(second, description("page"))
@@ -66,16 +61,16 @@ class ReadingTest {
         screen.waitUntilAtLeastOneExists(hasTestTag("shorts"), 30_000)
         screen.onNodeWithTag("shorts").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("passage-1"), 20_000)
-        capture("shorts")
+        screen.capture("shorts")
         screen.onRoot().performTouchInput { swipeUp() }
         screen.waitUntil(10_000) { screen.onNodeWithTag("passage-1").isDisplayed() }
         val words = screen.onNodeWithTag("passage-1").fetchSemanticsNode().config[SemanticsProperties.Text]
             .joinToString("").letters().take(6)
-        capture("shorts-next")
+        screen.capture("shorts-next")
         screen.onNodeWithTag("read-1").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
         assertTrue("$words is not in ${description("page")}", description("page").letters().contains(words))
-        capture("passage")
+        screen.capture("passage")
 
         // Leaving the book returns to the same passage.
         screen.onNodeWithContentDescription("목록으로 돌아가기").performClick()
@@ -87,10 +82,10 @@ class ReadingTest {
     fun settingsChangeTheTheme() {
         screen.onNodeWithTag("settings").performClick()
         screen.onNodeWithTag("theme-DARK").performClick()
-        capture("settings-dark")
+        screen.capture("settings-dark")
         screen.onNodeWithTag("theme-DARK").assertIsSelected()
         screen.onNodeWithTag("theme-LIGHT").performClick()
-        capture("settings")
+        screen.capture("settings")
         screen.onNodeWithTag("theme-AUTOMATIC").performClick()
     }
 
@@ -99,7 +94,7 @@ class ReadingTest {
         screen.onNodeWithTag("account").performClick()
         screen.onNodeWithTag("name").assertIsDisplayed()
         screen.onNodeWithTag("submit").assertIsNotEnabled()
-        capture("account")
+        screen.capture("account")
     }
 
     @Test
@@ -112,7 +107,7 @@ class ReadingTest {
         screen.onNodeWithTag("submit").assertIsNotEnabled()
         screen.onNodeWithTag("이용약관에 동의해요.").performScrollTo().performClick()
         screen.onNodeWithTag("submit").assertIsEnabled()
-        capture("signup")
+        screen.capture("signup")
     }
 
     private fun description(tag: String): String =
@@ -121,21 +116,11 @@ class ReadingTest {
 
     private fun String.letters() = filter { !it.isWhitespace() }
 
-    private fun capture(name: String) {
-        screen.waitForIdle()
-        // Gradle copies this folder to the computer after the tests.
-        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        val image = screen.onNode(isRoot()).captureToImage().asAndroidBitmap()
-        File(folder, "$name.png").outputStream().use {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
-
     companion object {
         @BeforeClass
         @JvmStatic
         fun disconnect() {
-            YeobaekApp.siteForTests = "http://127.0.0.1:9"
+            startWith("http://127.0.0.1:9")
         }
     }
 }
