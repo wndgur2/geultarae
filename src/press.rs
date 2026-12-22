@@ -32,7 +32,7 @@ pub fn write(c: &mut Db, user: &str, id: Option<&str>, text: &str) -> Result<(St
     if text.contains('\0') {
         return Err("텍스트 원고를 보내 주세요.".into());
     }
-    let added = convert::split(text)?;
+    let added = convert::chapters(text)?;
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let mut sections: Vec<V> = vec![];
     if let Some(id) = id {
@@ -46,14 +46,13 @@ pub fn write(c: &mut Db, user: &str, id: Option<&str>, text: &str) -> Result<(St
             .ok_or("이어 쓸 원고가 없어요. draft 없이 처음부터 다시 보내 주세요.")?;
         sections = serde_json::from_str(&data).map_err(|_| "원고 오류")?;
     }
-    for section in added {
-        match sections.last_mut() {
+    for (title, body) in added {
+        match (title, sections.last_mut()) {
             // Text before the first heading continues the last chapter.
-            Some(last) if section[0] == convert::UNTITLED => {
-                let body = [&last[1], &section[1]].map(|s| s.as_str().unwrap_or(""));
-                last[1] = json!(body.concat());
+            (None, Some(last)) => {
+                last[1] = json!(last[1].as_str().unwrap_or("").to_owned() + &body);
             }
-            _ => sections.push(section),
+            _ => sections.push(json!([title.unwrap_or("본문"), body])),
         }
     }
     let size: usize = sections
