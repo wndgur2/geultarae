@@ -724,6 +724,7 @@ footer select {
   line-height: 1.7;
   max-width: 38em;
   font-family: var(--book-font);
+  -webkit-font-smoothing: auto;
   font-size: 16px;
 }
 .authorView #grid .bookmark {
