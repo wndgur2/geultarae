@@ -218,7 +218,7 @@ async function renderProfile() {
     return;
   }
   const { author, tile } = works[0];
-  document.title = author + " 작가 · 여백";
+  document.title = author + " 작가 · 글타래";
   const avatar = el("span", Array.from(author)[0], "monogram");
   avatar.ariaHidden = "true";
   avatar.style.setProperty("--hue", parseInt(id.slice(-1), 16) * 43 + 150);
@@ -233,7 +233,7 @@ async function renderProfile() {
         "  /  출간작 " +
         works.length +
         "권" +
-        (tile !== undefined ? "  /  여백 가상 작가" : ""),
+        (tile !== undefined ? "  /  글타래 가상 작가" : ""),
       "authorMeta",
     ),
   );
@@ -1398,7 +1398,7 @@ function policy(back) {
     el("strong", "무료로 읽고 출판하기"),
     el(
       "p",
-      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
+      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 글타래를 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
     ),
     el("strong", "저장하는 정보"),
     el(
@@ -1453,5 +1453,5 @@ try {
 } catch {
   // The bundled books still work without the catalog.
   if (view() === "shorts") shorts.show();
-  note("여백에 연결하지 못했어요. 새로고침해 주세요.");
+  note("글타래에 연결하지 못했어요. 새로고침해 주세요.");
 }
