@@ -21,8 +21,6 @@ const paths = {
   shorts: "M4 7.5h16v9H4z M7 3.5h10 M7 20.5h10",
   share:
     "M12 15V4 M7.5 8.5 12 4l4.5 4.5 M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5",
-  settings:
-    "M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5 M8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5",
   more: "M12 5.5v.01 M12 12v.01 M12 18.5v.01",
   back: "M20 12H4 M10 6l-6 6 6 6",
   up: "M6 15l6-6 6 6",
@@ -383,50 +381,6 @@ async function sharePassage({ book, part, at }) {
 }
 for (const btn of document.querySelectorAll("[data-short=share]"))
   btn.onclick = () => sharePassage(shown);
-// A fixed page color for shorts, kept on this device. Tints follow the cover
-// when nothing is chosen.
-const pageColors = {
-  "": "표지 색",
-  paper: "종이",
-  night: "어둡게",
-  black: "검정",
-};
-function setPageColor(key) {
-  if (!key || !Object.hasOwn(pageColors, key)) {
-    delete document.documentElement.dataset.shortsPage;
-    localStorage.removeItem("shortsPage");
-    return;
-  }
-  document.documentElement.dataset.shortsPage = key;
-  localStorage.shortsPage = key;
-}
-setPageColor(localStorage.shortsPage);
-function shortsSettings() {
-  const group = el("fieldset", "", "pageColors");
-  group.append(el("legend", "배경"));
-  for (const [key, name] of Object.entries(pageColors)) {
-    const label = el("label", ""),
-      radio = el("input", "");
-    radio.type = "radio";
-    radio.name = "page";
-    radio.value = key;
-    radio.checked = key === (localStorage.shortsPage || "");
-    radio.onchange = () => setPageColor(key);
-    const swatch = el("span", "가", "swatch");
-    swatch.dataset.page = key;
-    swatch.ariaHidden = "true";
-    label.append(radio, swatch, name);
-    group.append(label);
-  }
-  dialog(
-    "쇼츠 설정",
-    group,
-    el("p", "고른 배경은 이 기기의 쇼츠에 계속 적용돼요."),
-  );
-  group.querySelector(":checked").focus();
-}
-for (const btn of document.querySelectorAll("[data-short=settings]"))
-  btn.onclick = shortsSettings;
 // Close first: saving redraws the button that was tapped.
 $("#shortsMenu").addEventListener(
   "click",

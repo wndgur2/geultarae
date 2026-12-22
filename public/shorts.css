@@ -23,37 +23,13 @@
   margin: auto;
   padding: 72px 32px 24px;
   border-radius: 24px;
-  --page: light-dark(hsl(var(--hue) 40% 94%), hsl(var(--hue) 24% 13%));
+  --page: light-dark(hsl(var(--hue) 40% 94%), hsl(var(--hue) 34% 14%));
   --quiet: light-dark(hsl(var(--hue) 20% 34%), hsl(var(--hue) 18% 74%));
   background: var(--page);
   display: flex;
   flex-direction: column;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-}
-/* A fixed page also sets the scheme around it, so nothing bright remains. */
-.shortsView[data-shorts-page="paper"] {
-  color-scheme: light;
-}
-.shortsView:is([data-shorts-page="night"], [data-shorts-page="black"]) {
-  color-scheme: dark;
-}
-[data-shorts-page="paper"] .short {
-  --page: #f6f0e3;
-  --quiet: #665d4c;
-}
-[data-shorts-page="night"] .short {
-  --page: #1c201e;
-  --quiet: #a5ada9;
-  color: #d9dedb;
-}
-[data-shorts-page="black"] .short {
-  --page: #000;
-  --quiet: #979f9b;
-  color: #c6ccc8;
-}
-.shortsView[data-shorts-page="black"] {
-  --ds-bg: #000;
 }
 .short blockquote {
   margin: auto 0;
@@ -131,6 +107,7 @@
   }
 }
 .shortMessage {
+  background: var(--ds-surface);
   align-items: center;
   justify-content: center;
   gap: 16px;
@@ -196,68 +173,6 @@
   height: 48px;
   border-radius: 50%;
   background: var(--ds-surface-2);
-}
-.pageColors {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.pageColors legend {
-  font-size: 14px;
-  font-weight: 650;
-  margin-bottom: 12px;
-}
-.pageColors label {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.pageColors input {
-  position: absolute;
-  opacity: 0;
-}
-.swatch {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 64px;
-  border-radius: 14px;
-  border: 1px solid var(--ds-border-strong);
-  font: 500 20px/1 var(--book-font);
-  color: #151917;
-  background: linear-gradient(
-    115deg,
-    #e8f1f5 33%,
-    #efe8f5 33% 66%,
-    #f6ede9 66%
-  );
-}
-.swatch[data-page="paper"] {
-  background: #f6f0e3;
-}
-.swatch[data-page="night"] {
-  background: #1c201e;
-  color: #d9dedb;
-}
-.swatch[data-page="black"] {
-  background: #000;
-  color: #c6ccc8;
-}
-.pageColors :checked + .swatch {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 3px;
-}
-.pageColors :focus-visible + .swatch {
-  outline-width: 4px;
-}
-/* Show the page as it will look while choosing. */
-#panel:has(.pageColors)::backdrop {
-  background: transparent;
-}
-#panel:has(.pageColors) {
-  box-shadow: 0 0 40px #0004;
 }
 .shortsMove hr {
   width: 20px;
