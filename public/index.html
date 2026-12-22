@@ -17,6 +17,7 @@
     rel="stylesheet"
     href="/feed.css"
   />
+  <link rel="stylesheet" href="/shorts.css" />
   <header>
     <nav>
       <a class="brand" href="#home" aria-label="여백 홈"
@@ -67,12 +68,50 @@
   </header>
   <aside aria-label="피드 탐색">
     <a href="#home"><i data-icon="home"></i>홈</a>
+    <a href="#shorts"><i data-icon="shorts"></i>쇼츠</a>
     <a href="#new"><i data-icon="spark"></i>최신</a>
     <a href="#following"><i data-icon="follow"></i>구독</a>
     <a href="#history"><i data-icon="history"></i>읽은 기록</a>
     <a href="#library"><i data-icon="save"></i>저장함</a>
   </aside>
   <main>
+    <section id="shortsPage" aria-label="쇼츠" hidden>
+      <div id="shorts" tabindex="0" aria-label="책 속 대목"></div>
+      <button id="shortsBack" aria-label="쇼츠 나가기">
+        <i data-icon="back"></i>
+      </button>
+      <button
+        id="shortsMore"
+        class="shortAction"
+        aria-label="더 보기"
+        popovertarget="shortsMenu"
+      >
+        <i data-icon="more"></i>
+      </button>
+      <div id="shortsMenu" popover aria-label="대목 메뉴">
+        <button class="shortAction" data-short="save"></button>
+        <button class="shortAction" data-short="share">
+          <i data-icon="share"></i><span>공유하기</span>
+        </button>
+      </div>
+      <div class="shortsMove">
+        <button aria-label="이전 대목" data-step="-1">
+          <i data-icon="up"></i></button
+        ><button aria-label="다음 대목" data-step="1">
+          <i data-icon="down"></i>
+        </button>
+        <hr />
+        <button class="shortAction" data-short="save"></button
+        ><button
+          class="shortAction"
+          data-short="share"
+          aria-label="이 대목 공유하기"
+          title="공유하기"
+        >
+          <i data-icon="share"></i>
+        </button>
+      </div>
+    </section>
     <section id="catalog">
       <section id="authorPage" aria-label="작가 프로필" hidden></section>
       <div class="filters">

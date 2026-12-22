@@ -1,4 +1,6 @@
 import { buildIndex, rank, homeFeed } from "./recommend.js";
+import { shuffle } from "./passages.js";
+import { createShorts } from "./shorts.js";
 import { feedItem, view, pages as headings, intro } from "./feed.js";
 import { originals } from "./originals.js";
 const $ = (s) => document.querySelector(s),
@@ -16,6 +18,13 @@ const paths = {
   spark:
     "M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z M20 2v5 M17.5 4.5h5",
 
+  shorts: "M4 7.5h16v9H4z M7 3.5h10 M7 20.5h10",
+  share:
+    "M12 15V4 M7.5 8.5 12 4l4.5 4.5 M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5",
+  more: "M12 5.5v.01 M12 12v.01 M12 18.5v.01",
+  back: "M20 12H4 M10 6l-6 6 6 6",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   pen: "M14 5l5 5M3 21l5-1L21 7q2-2-4-5L4 15z",
   save: "M5 3h14v18l-7-5-7 5z",
@@ -299,9 +308,108 @@ function authorList(all, visible) {
   bar.hidden = !seen.size;
 }
 
+async function originalSections(b) {
+  const { default: manuscript } = await import(`./books/${b.id}.js`);
+  const sections = manuscript.trim().split(/^# /m).slice(1);
+  if (sections.length !== b.count) throw Error();
+  return sections;
+}
+const bodyOf = (section) => section.slice(section.indexOf("\n") + 1);
+const inProgress = (b) => {
+  const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
+  return n + f > 0;
+};
+let shown;
+const shorts = createShorts($("#shorts"), {
+  el,
+  async load(b, n) {
+    if (b.tile !== undefined) return bodyOf((await originalSections(b))[n]);
+    const res = await fetch("/data/" + b.id + "/" + n + ".txt");
+    // Skip a book that was withdrawn after the catalog was loaded.
+    if (res.status === 404) return "";
+    if (!res.ok) throw Error();
+    return res.text();
+  },
+  // Personal picks first, then unread books, then the rest.
+  order() {
+    const all = [...books, ...originals];
+    const picks = recommendations(all).map(({ book }) => book);
+    const rest = shuffle(all.filter((b) => !picks.includes(b)));
+    return [
+      ...picks,
+      ...rest.filter((b) => !ls[b.id]),
+      ...rest.filter((b) => ls[b.id]),
+    ];
+  },
+  inProgress,
+  // Never move the bookmark of a book the reader is in the middle of.
+  read({ book, part, at }) {
+    openBook(book, false, inProgress(book) ? null : { part, at });
+  },
+  moved(n, item) {
+    $("[data-step='-1']").disabled = !n;
+    shown = item;
+    for (const btn of document.querySelectorAll(".shortAction"))
+      btn.disabled = !item;
+    if (!item) return;
+    for (const btn of document.querySelectorAll("[data-short=save]")) {
+      mark(btn, item.book);
+      const label = saved.has(item.book.id) ? "저장 취소" : "저장하기";
+      btn.setAttribute("aria-label", label);
+      if (btn.closest("#shortsMenu")) btn.append(el("span", label));
+      else btn.title = label;
+    }
+  },
+  missing: () => note("링크의 대목을 찾지 못해 다른 대목을 보여 드려요."),
+});
+async function sharePassage({ book, part, at }) {
+  const url = `${location.origin}/#shorts/${book.id}/${part}/${at}`;
+  // Phones have a share sheet. Elsewhere a copied link is quicker.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      return await navigator.share({ title: book.title, url });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    note("이 대목의 링크를 복사했어요.");
+  } catch {
+    dialog("대목 링크", el("code", url));
+  }
+}
+for (const btn of document.querySelectorAll("[data-short=share]"))
+  btn.onclick = () => sharePassage(shown);
+// Close first: saving redraws the button that was tapped.
+$("#shortsMenu").addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest("button")) $("#shortsMenu").hidePopover();
+  },
+  true,
+);
+// Phones hide the tabs here, so shorts needs its own way out.
+let cameFromFeed = false;
+$("#shortsBack").onclick = () => {
+  if (cameFromFeed) history.back();
+  else location.hash = "home";
+};
+for (const btn of document.querySelectorAll("[data-step]"))
+  btn.onclick = () => shorts.go(+btn.dataset.step);
+document.addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key];
+  if (!step || view() !== "shorts" || document.querySelector("dialog[open]"))
+    return;
+  if (e.target.matches("input, select, textarea")) return;
+  e.preventDefault();
+  shorts.go(step);
+});
+
 function render() {
   const mode = view();
   if (mode !== previousMode) {
+    if (mode === "shorts") cameFromFeed = previousMode !== undefined;
     if (mode === "author") {
       beforeProfile = {
         genre,
@@ -324,6 +432,16 @@ function render() {
     if (a.hash === "#" + mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  const shortsMode = mode === "shorts";
+  document.documentElement.classList.toggle("shortsView", shortsMode);
+  $("#shortsPage").hidden = !shortsMode;
+  $("#catalog").hidden = shortsMode;
+  if (shortsMode) {
+    readingOrder = [];
+    if (catalogReady) shorts.show(location.hash.slice("#shorts/".length));
+    shorts.update();
+    return;
+  }
   const heading = $("#feedTitle");
   const authorPage = mode === "author";
   $("#catalog").classList.toggle("authorView", authorPage);
@@ -436,6 +554,7 @@ search.onkeydown = (e) => {
 };
 search.oninput = () => {
   limit = 36;
+  if (view() === "shorts") history.pushState(null, "", "#home");
   render();
 };
 document.querySelectorAll("nav a, aside a,.imprint").forEach(
@@ -465,19 +584,17 @@ function resumeReader(id) {
   if (book) openBook(book, true);
   else history.replaceState(null, "");
 }
-async function openBook(b, restoring = false) {
+async function openBook(b, restoring = false, passage = null) {
   const req = ++opening;
   preload = null;
   if (b.tile !== undefined) {
     try {
-      const { default: manuscript } = await import(`./books/${b.id}.js`);
-      const sections = manuscript.trim().split(/^# /m).slice(1);
+      const sections = await originalSections(b);
       const toc = sections.map((section, i) => [section.split("\n", 1)[0], i]);
-      if (sections.length !== b.count) throw Error();
       b = {
         ...b,
         toc,
-        sections: sections.map((s) => s.slice(s.indexOf("\n") + 1)),
+        sections: sections.map(bodyOf),
       };
     } catch {
       if (req !== opening) return;
@@ -512,7 +629,8 @@ async function openBook(b, restoring = false) {
   $("#next").disabled = $("#prev").disabled = true;
   article.style.fontSize = (ls.font || 19) + "px";
   const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
-  loadPart(n, f);
+  if (passage) loadPart(passage.part, 0, passage.at);
+  else loadPart(n, f);
 }
 let columns, stride, position, readingAnchor;
 function setColumns(count) {
@@ -607,7 +725,7 @@ function fetchPart(b, n) {
     return r.text();
   });
 }
-async function loadPart(n, f = 0) {
+async function loadPart(n, f = 0, paragraph) {
   const id = ++token,
     b = current;
   try {
@@ -625,7 +743,15 @@ async function loadPart(n, f = 0) {
       article.append(el("p", b.description, "intro"));
     if (start === n) article.append(el("h2", name));
     for (const l of txt.split("\n")) if (l) article.append(el("p", l));
-    layout(f);
+    const text =
+      article.querySelectorAll("p:not(.intro)")[paragraph]?.firstChild;
+    let anchor;
+    if (text) {
+      anchor = document.createRange();
+      anchor.setStart(text, 0);
+      anchor.setEnd(text, 1);
+    }
+    layout(f, anchor);
     preload =
       !b.sections && n + 1 < b.count
         ? { id: b.id, n: n + 1, text: fetchPart(b, n + 1).catch(() => null) }
@@ -1325,5 +1451,7 @@ try {
   if (history.state?.reading) resumeReader(history.state.reading);
   else await route();
 } catch {
+  // The bundled books still work without the catalog.
+  if (view() === "shorts") shorts.show();
   note("여백에 연결하지 못했어요. 새로고침해 주세요.");
 }

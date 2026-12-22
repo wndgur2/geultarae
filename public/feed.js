@@ -1,5 +1,6 @@
 export const pages = {
   home: "홈",
+  shorts: "쇼츠",
   new: "최신 글",
   history: "읽은 기록",
   following: "구독",
@@ -8,19 +9,16 @@ export const pages = {
 export function view() {
   const key = location.hash.slice(1);
   if (key.startsWith("author/")) return "author";
+  if (key.startsWith("shorts/")) return "shorts";
   return Object.hasOwn(pages, key) ? key : "home";
 }
 export const sizeOf = (b) => b.chars || b.text?.length || 0;
 export const intro = (b) =>
   (b.text || b.excerpt || b.description || "").replace(/\s+/g, " ").trim();
-export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
-  const group = el("div", "", "entry"),
-    read = el("button", "", "card");
+export const hueOf = (b) =>
+  Array.from(b.author).reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 360, 0);
+export function coverOf(b, el) {
   const thumb = el("span", "", "visual");
-  const hue = Array.from(b.author).reduce(
-    (h, ch) => (h * 31 + ch.codePointAt(0)) % 360,
-    0,
-  );
   if (b.tile !== undefined) {
     thumb.classList.add("scene", b.id);
     thumb.style.backgroundPosition =
@@ -33,7 +31,7 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
     thumb.append(image);
   } else {
     thumb.classList.add("typographic");
-    thumb.style.setProperty("--hue", hue);
+    thumb.style.setProperty("--hue", hueOf(b));
   }
   if (!b.image) {
     const label = el("span", "", "coverType");
@@ -44,6 +42,12 @@ export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
     );
     thumb.append(label);
   }
+  return thumb;
+}
+export function feedItem(b, { el, openBook, mark, ls, clearHistory, reason }) {
+  const group = el("div", "", "entry"),
+    read = el("button", "", "card");
+  const thumb = coverOf(b, el);
   const mins = Math.max(1, Math.ceil(sizeOf(b) / 500));
   const duration = el("span", mins + "분", "duration");
   duration.title = "예상 읽기 시간 · 분당 500자 기준";
