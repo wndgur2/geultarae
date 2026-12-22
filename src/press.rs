@@ -41,6 +41,10 @@ fn metadata(v: &V, meta: &mut V) -> Result<()> {
         return Err("소개는 800자 이내로 작성해 주세요.".into());
     }
     meta["description"] = json!(d);
+    // Clients that do not show the choice keep the author's earlier answer.
+    if let Some(allowed) = v["ai"].as_bool() {
+        meta["ai"] = json!(allowed);
+    }
     Ok(())
 }
 fn cover(v: &V) -> Result<Option<Vec<u8>>> {

@@ -30,6 +30,16 @@ http://127.0.0.1:4173 에 접속합니다. 이전 버전이 같은 포트를 사
 
 Rust 엔진을 공유하는 네이티브 앱은 [apps](apps/README.md)에 있습니다.
 
+## AI에서 읽기 (MCP)
+
+서비스 주소의 `/mcp`는 Claude나 ChatGPT 같은 AI가 책을 찾고 읽는 원격 MCP 서버입니다. 로그인 없이 읽기만 할 수 있고, 연결 방법은 `/connect.html`에 있습니다.
+
+- `search_books`는 책을 찾고, `get_book`은 소개와 목차를, `read_book`은 본문을 한 부분씩 돌려줍니다.
+- 본문은 기본 전자책과 작가가 출판이나 정보 수정 화면에서 ‘AI에서 읽기 허용’을 켠 책만 제공합니다. 나머지 책은 제목, 소개, 목차와 링크만 제공하고 본문 발췌도 보내지 않습니다. 이 선택은 책 정보의 `ai` 값에 저장하며 기본은 꺼짐입니다.
+- 상태를 저장하지 않는 2026-07-28 규격과 `initialize`로 시작하는 2025-11-25, 2025-06-18 규격을 지원합니다. 구현은 src/mcp.rs에 있습니다.
+
+내 컴퓨터에서는 서버를 실행한 뒤 `claude mcp add --transport http geultarae http://127.0.0.1:4173/mcp`로 연결합니다.
+
 ## 디자인 시스템
 
 이끼 0.1.0의 로컬 저장소 커밋 1c53fa97ef6fe0e24d5263c5f921b04847c1c1d8에서 dist/ds.min.css와 dist/ds.js를 public/ikki에 그대로 복사했습니다. 색상, 서체, 간격, 버튼, 입력, 다이얼로그, 토스트와 테마 기능을 사용합니다. 피드는 public/feed.js 및 public/feed.css, 쇼츠는 public/shorts.js 및 public/shorts.css(대목 선택은 public/passages.js), 출판과 리더는 public/app.js 및 public/style.css에 있습니다.
