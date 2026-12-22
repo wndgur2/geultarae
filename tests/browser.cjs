@@ -123,8 +123,20 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#toc"), "9");
     await click("#reader [data-close]");
     await p.waitForFunction(() => !history.state?.reading);
-    // Opened three times so far, by the same reader.
-    assert.equal(await p.innerText(".entry .views"), "조회 1");
+    // Opened three times so far, by the same reader. Shown from a hundred.
+    const views = await (await p.request.get(host + "/api/views")).json();
+    assert.equal(views.s0, 1);
+    assert.equal(await p.locator(".views").count(), 0);
+    const popular = await b.newPage();
+    await popular.route("**/api/views", (route) =>
+      route.fulfill({ json: { s0: 100, s1: 99 } }),
+    );
+    await popular.goto(host);
+    await popular.waitForSelector(".views");
+    assert.deepEqual(await popular.locator(".views").allInnerTexts(), [
+      "조회 100",
+    ]);
+    await popular.close();
     await click(".entry .bookmark");
     await click('a[href="#home"]');
     await p.waitForFunction(
