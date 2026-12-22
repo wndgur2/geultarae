@@ -20,10 +20,11 @@ final class ReadingTests: XCTestCase {
     press(book)
 
     let page = element("page")
-    XCTAssertTrue(page.waitForExistence(timeout: 20))
-    XCTAssertTrue(page.label.contains("소리가 돌아오는 곳"), page.label)
-    let first = status()
+    let opened = page.waitForExistence(timeout: 20)
     capture("reader")
+    XCTAssertTrue(opened, app.debugDescription)
+    XCTAssertTrue(text(page).contains("소리가 돌아오는 곳"), text(page))
+    let first = status()
     press(app.buttons["next"].firstMatch)
     wait(for: [expectation { self.status() != first }], timeout: 10)
     let second = status()
@@ -55,8 +56,11 @@ final class ReadingTests: XCTestCase {
     app.descendants(matching: .any)[id].firstMatch
   }
   private func status() -> String {
-    let status = app.staticTexts["status"].firstMatch
-    return status.label.isEmpty ? status.value as? String ?? "" : status.label
+    text(app.staticTexts["status"].firstMatch)
+  }
+  /// macOS reports static text as a value, iOS as a label.
+  private func text(_ element: XCUIElement) -> String {
+    element.label.isEmpty ? element.value as? String ?? "" : element.label
   }
   private func press(_ element: XCUIElement) {
     #if os(iOS)
@@ -76,11 +80,7 @@ final class ReadingTests: XCTestCase {
     XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in met() }, object: nil)
   }
   private func capture(_ name: String) {
-    #if os(iOS)
-      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    #else
-      let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-    #endif
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.name = name
     shot.lifetime = .keepAlways
     add(shot)

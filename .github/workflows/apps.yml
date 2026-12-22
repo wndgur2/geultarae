@@ -129,11 +129,12 @@ jobs:
           xcodebuild build -quiet -project Yeobaek.xcodeproj -scheme Yeobaek -configuration Release \
             -destination generic/platform=macOS CODE_SIGN_IDENTITY=- -derivedDataPath build
           ditto -c -k --keepParent build/Build/Products/Release/Yeobaek.app build/Yeobaek-mac.zip
-      - name: Collect screenshots
+      - name: Show results and collect screenshots
         if: always()
         working-directory: apps/apple
         run: |
           for device in iphone mac; do
+            xcrun xcresulttool get test-results summary --path build/$device.xcresult || true
             xcrun xcresulttool export attachments --path build/$device.xcresult --output-path build/shots/$device || true
           done
       - name: Show screenshots (temporary)

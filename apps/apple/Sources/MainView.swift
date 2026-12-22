@@ -62,6 +62,11 @@ struct MainView: View {
     } message: {
       Text($0)
     }
+    .task {
+      guard !BookFont.isReady else { return }
+      await BookFont.load()
+      if BookFont.isReady { model.changed() }
+    }
     .onChange(of: phase, initial: true) {
       if phase == .active { Task { await model.refresh() } }
     }
