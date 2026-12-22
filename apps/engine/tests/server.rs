@@ -171,7 +171,7 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 fn offline_positions_reach_other_devices_without_undoing_theirs() {
     let mut server = Server::new("positions");
     let (phone, mac) = (server.device("phone"), server.device("mac"));
-    let code = phone.sign_up("reader".into(), password()).unwrap();
+    let code = phone.sign_up("reader".into(), password(), true).unwrap();
     assert_eq!(code.len(), 32);
     mac.log_in("Reader".into(), password()).unwrap();
     assert_eq!(mac.account().name.as_deref(), Some("reader"));
@@ -224,7 +224,12 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     phone.turn("s2".into(), 1, 0.0);
     phone.follow("s3".into(), true).unwrap();
     assert_eq!(ids(&phone, Feed::Following), ["s3"]);
-    let code = phone.sign_up("reader".into(), password()).unwrap();
+    let refused = phone.sign_up("reader".into(), password(), false);
+    assert!(matches!(
+        refused,
+        Err(EngineError::Refused { status: 400, .. })
+    ));
+    let code = phone.sign_up("reader".into(), password(), true).unwrap();
     assert!(ids(&phone, Feed::History).is_empty());
     phone.follow("s4".into(), true).unwrap();
     phone.refresh().unwrap();

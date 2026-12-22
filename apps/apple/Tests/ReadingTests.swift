@@ -50,6 +50,10 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.textFields["name"].firstMatch.waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["submit"].firstMatch.isEnabled)
     capture("account")
+    choose("회원가입")
+    XCTAssertTrue(element("agreed").waitForExistence(timeout: 10))
+    XCTAssertTrue(element("old-enough").exists)
+    capture("signup")
   }
 
   func testShortsOpenTheBookAtThePassage() {

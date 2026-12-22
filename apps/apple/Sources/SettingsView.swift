@@ -76,10 +76,14 @@ struct SettingsView: View {
           .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
         if hasWideScreen { Toggle("넓은 화면에서 두 쪽 보기", isOn: $spread) }
       }
-      Section("정보") {
-        NavigationLink("이용 안내 및 개인정보") { PolicyView() }
+      Section {
+        LegalLinks()
         Link("웹에서 글타래 열기", destination: model.site).foregroundStyle(Color.brand)
         LabeledContent("버전", value: version)
+      } header: {
+        Text("정보")
+      } footer: {
+        Text("열어 본 책은 인터넷 없이 읽을 수 있도록 이 기기에 보관해요.")
       }
     }
     .formStyle(.grouped)

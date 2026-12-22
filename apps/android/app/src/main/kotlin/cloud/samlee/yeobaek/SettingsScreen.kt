@@ -1,8 +1,5 @@
 package cloud.samlee.yeobaek
 
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,14 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,15 +42,13 @@ import androidx.compose.ui.unit.sp
 fun SettingsScreen(model: Model, close: () -> Unit) {
     val context = LocalContext.current
     val settings = context.settings
-    var policy by rememberSaveable { mutableStateOf(false) }
-    val back = { if (policy) policy = false else close() }
-    BackHandler(policy, back)
+    val browser = LocalUriHandler.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (policy) "이용 안내 및 개인정보" else "설정", fontWeight = FontWeight.Bold) },
+                title = { Text("설정", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "뒤로") }
+                    IconButton(close) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "뒤로") }
                 },
             )
         },
@@ -69,10 +61,6 @@ fun SettingsScreen(model: Model, close: () -> Unit) {
                 .widthIn(max = 480.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (policy) {
-                Policy(model)
-                return@Column
-            }
             Heading("화면")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Theme.entries.forEachIndexed { n, theme ->
@@ -105,15 +93,13 @@ fun SettingsScreen(model: Model, close: () -> Unit) {
                 lineHeight = 1.9.em,
             )
             Heading("정보")
-            TextButton({ policy = true }) { Text("이용 안내 및 개인정보") }
-            TextButton({
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(model.engine.siteLink())))
-            }) { Text("웹에서 글타래 열기") }
+            LegalLinks(model)
+            TextButton({ browser.openUri(model.engine.siteLink()) }) { Text("웹에서 글타래 열기") }
             val version = remember {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }
             Text(
-                "버전 $version",
+                "버전 $version\n열어 본 책은 인터넷 없이 읽을 수 있도록 이 기기에 보관해요.",
                 Modifier.padding(horizontal = 12.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

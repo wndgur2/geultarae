@@ -123,8 +123,6 @@ pub struct Part {
 pub struct Account {
     /// Absent for a guest.
     pub name: Option<String>,
-    /// Who runs the service.
-    pub contact: String,
 }
 
 struct State {
@@ -521,7 +519,6 @@ impl Engine {
         let shelf = &lock(&self.state).shelf;
         Account {
             name: Some(shelf.name.clone()).filter(|name| !name.is_empty()),
-            contact: shelf.contact.clone(),
         }
     }
 
@@ -530,9 +527,13 @@ impl Engine {
         Ok(())
     }
 
-    /// Returns the recovery code, which is never shown again.
-    pub fn sign_up(&self, name: String, password: String) -> Result<String> {
-        self.enter("signup", json!({"name":name,"password":password}))
+    /// Returns the recovery code, which is never shown again. `agreed` says that
+    /// the reader is at least 14 and accepted the terms.
+    pub fn sign_up(&self, name: String, password: String, agreed: bool) -> Result<String> {
+        self.enter(
+            "signup",
+            json!({"name":name,"password":password,"agreed":agreed}),
+        )
     }
 
     /// Sets a new password and returns the next recovery code.
@@ -562,6 +563,18 @@ impl Engine {
 
     pub fn site_link(&self) -> String {
         self.client.site.clone()
+    }
+
+    pub fn terms_link(&self) -> String {
+        format!("{}/terms.html", self.client.site)
+    }
+
+    pub fn privacy_link(&self) -> String {
+        format!("{}/privacy.html", self.client.site)
+    }
+
+    pub fn copyright_link(&self) -> String {
+        format!("{}/copyright.html", self.client.site)
     }
 
     /// Opens the book on the web, or in the app where links are set up.
@@ -655,9 +668,7 @@ impl Engine {
                 });
                 self.store.save("reader.json", &name);
             }
-            if name.is_empty() {
-                shelf.contact = me["contact"].as_str().unwrap_or_default().into();
-            } else {
+            if !name.is_empty() {
                 shelf.merge(&me);
             }
             self.store.save(&Shelf::file(name), shelf);

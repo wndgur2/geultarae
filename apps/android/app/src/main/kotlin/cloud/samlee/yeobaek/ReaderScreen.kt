@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -409,6 +410,8 @@ private fun ReportDialog(model: Model, book: String, close: () -> Unit) {
                 } else {
                     Text("신고하려면 목록 화면에서 먼저 로그인해 주세요.")
                 }
+                val browser = LocalUriHandler.current
+                TextButton({ browser.openUri(model.engine.copyrightLink()) }) { Text("신고 처리 절차 보기") }
             }
         },
         confirmButton = {
