@@ -21,20 +21,22 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
 /** Reads a built-in book without a connection. */
 @OptIn(ExperimentalTestApi::class)
 class ReadingTest {
+    // Runs before the rule opens the screen. Otherwise a test would find the book
+    // where another one left it.
+    init {
+        startWith("http://127.0.0.1:9")
+    }
+
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun readsAndResumes() {
-        // The home feed puts suggestions first once the test of shorts has opened
-        // a random book, which can move this one out of sight.
-        screen.onNodeWithText("최신").performClick()
         screen.waitUntilAtLeastOneExists(hasTestTag("book-s0"), 30_000)
         screen.capture("feed")
         screen.onNodeWithTag("book-s0").performClick()
@@ -118,12 +120,4 @@ class ReadingTest {
             .getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
 
     private fun String.letters() = filter { !it.isWhitespace() }
-
-    companion object {
-        @BeforeClass
-        @JvmStatic
-        fun disconnect() {
-            startWith("http://127.0.0.1:9")
-        }
-    }
 }
