@@ -493,6 +493,12 @@ article {
   height: 100%;
   border-left: 1px solid;
 }
+/* Same width as the two-page check in app.js. */
+@media (max-width: 759.98px) {
+  #viewMode {
+    display: none;
+  }
+}
 #readingHint {
   text-align: center;
   color: var(--ds-ink-2);
@@ -510,23 +516,11 @@ article {
   cursor: pointer;
 }
 @media (max-width: 600px) {
-  #viewMode i {
-    display: none;
-  }
-  #viewMode button {
-    padding: 0 8px;
-  }
   .readerLine {
     gap: 3px;
   }
   .readerLine > button {
     flex-shrink: 0;
-  }
-  #reader[data-columns="2"] article {
-    line-height: 1.8;
-  }
-  #reader[data-columns="2"] h2 {
-    font-size: 1.1em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
