@@ -12,12 +12,14 @@ export const pictureOf = (line) => {
 const readable = /^["'“‘「『(]?[\p{L}\p{N}]/u;
 
 // Extracted PDF lines can break inside a sentence, so a passage may only start
-// after a finished one. `at` counts the paragraphs as the reader renders them.
+// after a finished one, also when a picture stands between them. `at` counts the paragraphs as the reader renders them.
 export function passagesOf(text) {
   const lines = text.split("\n").filter(Boolean);
   const found = [];
   for (let i = 0; i < lines.length; i++) {
-    const before = lines[i - 1]?.trim();
+    let last = i - 1;
+    while (lines[last]?.startsWith(mark)) last--;
+    const before = lines[last]?.trim();
     if (!readable.test(lines[i].trim()) || (before && !ended.test(before)))
       continue;
     let passage = "",

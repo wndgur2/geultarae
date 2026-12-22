@@ -115,6 +115,10 @@ impl Album {
         if picture.width() < LEAST || picture.height() < LEAST {
             return None;
         }
+        if self.is_full() {
+            self.missing += 1;
+            return None;
+        }
         let picture = if picture.width().max(picture.height()) > SIDE {
             picture.resize(SIDE, SIDE, FilterType::Triangle)
         } else {
@@ -192,4 +196,19 @@ fn on_white(picture: DynamicImage) -> DynamicImage {
         image::Rgb([over(r), over(g), over(b)])
     })
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_album_stops_when_it_is_full() {
+        let mut album = Album::new(Instant::now() + Duration::from_secs(60));
+        let mut add = |side| album.add(DynamicImage::new_rgb8(side, side), "").is_some();
+        assert_eq!((0..MOST + 2).filter(|_| add(LEAST)).count(), MOST);
+        // A speck is not a loss.
+        assert!(!add(LEAST - 1));
+        assert_eq!((album.jpegs.len(), album.missing), (MOST, 2));
+    }
 }
