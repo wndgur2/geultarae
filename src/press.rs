@@ -13,13 +13,59 @@ pub fn import(c: &mut Db, r: &mut Request, user: &str) -> Result<V> {
     let id = random();
     let response = json!({"id":id,"toc":sections.iter().map(|s|&s[0]).collect::<Vec<_>>(),"preview":sections[0][1].as_str().unwrap().chars().take(350).collect::<String>()});
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    t.execute("DELETE FROM drafts WHERE user=?", [user])?;
-    t.execute(
+    store(&t, user, &id, sections)?;
+    t.commit()?;
+    Ok(response)
+}
+/// Keeps one draft for each account.
+fn store(c: &Db, user: &str, id: &str, sections: Vec<V>) -> Result<()> {
+    c.execute("DELETE FROM drafts WHERE user=?", [user])?;
+    c.execute(
         "INSERT INTO drafts VALUES(?,?,unixepoch(),?)",
         params![id, user, V::Array(sections).to_string()],
     )?;
+    Ok(())
+}
+/// Saves text as a new draft, or adds it to the end of the draft `id`.
+pub fn write(c: &mut Db, user: &str, id: Option<&str>, text: &str) -> Result<(String, Vec<V>)> {
+    const LIMIT: usize = 5_000_000;
+    if text.contains('\0') {
+        return Err("텍스트 원고를 보내 주세요.".into());
+    }
+    let added = convert::chapters(text)?;
+    let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let mut sections: Vec<V> = vec![];
+    if let Some(id) = id {
+        let data: String = t
+            .query_row(
+                "SELECT content FROM drafts WHERE id=? AND user=? AND created>unixepoch()-86400",
+                [id, user],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or("이어 쓸 원고가 없어요. draft 없이 처음부터 다시 보내 주세요.")?;
+        sections = serde_json::from_str(&data).map_err(|_| "원고 오류")?;
+    }
+    for (title, body) in added {
+        match (title, sections.last_mut()) {
+            // Text before the first heading continues the last chapter.
+            (None, Some(last)) => {
+                last[1] = json!(last[1].as_str().unwrap_or("").to_owned() + &body);
+            }
+            _ => sections.push(json!([title.unwrap_or("본문"), body])),
+        }
+    }
+    let size: usize = sections
+        .iter()
+        .map(|s| s[1].as_str().map_or(0, str::len))
+        .sum();
+    if size > LIMIT || sections.len() > 3000 {
+        return Err("원고가 너무 길어요. 글타래 웹에서 파일로 올려 주세요.".into());
+    }
+    let id = id.map_or_else(random, str::to_owned);
+    store(&t, user, &id, sections.clone())?;
     t.commit()?;
-    Ok(response)
+    Ok((id, sections))
 }
 fn record(c: &Db, u: &str) -> Result<()> {
     c.execute(
@@ -65,7 +111,7 @@ fn cover(v: &V) -> Result<Option<Vec<u8>>> {
         .map_err(|_| err)?;
     Ok(Some(out))
 }
-fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
+pub fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
     if v["rights"] != true {
         return Err("출판 권한을 확인해 주세요.".into());
     }

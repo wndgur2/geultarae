@@ -31,12 +31,14 @@ http://127.0.0.1:4173 에 접속합니다. 이전 버전이 같은 포트를 사
 
 Rust 엔진을 공유하는 네이티브 앱은 [apps](apps/README.md)에 있습니다.
 
-## AI에서 읽기 (MCP)
+## AI에서 읽고 쓰기 (MCP)
 
-서비스 주소의 `/mcp`는 Claude나 ChatGPT 같은 AI가 책을 찾고 읽는 원격 MCP 서버입니다. 로그인 없이 읽기만 할 수 있고, 연결 방법은 `/connect.html`에 있습니다.
+서비스 주소의 `/mcp`는 Claude나 ChatGPT 같은 AI가 책을 찾아 읽고 이용자의 글을 올리는 원격 MCP 서버입니다. 읽기에는 로그인이 필요 없고, 연결 방법은 `/connect.html`에 있습니다.
 
 - `search_books`는 책을 찾고, `get_book`은 소개와 목차를, `read_book`은 본문을 한 부분씩 돌려줍니다.
 - 공개된 책은 모두 본문까지 제공합니다. 공개를 중지하거나 삭제한 책은 나오지 않습니다.
+- `save_draft`는 원고를 비공개로 올리고(24시간 보관, 긴 글은 나누어 이어 올리기), `publish_book`은 공개합니다. 두 도구만 글타래 계정 연결이 필요하며, 연결 전에는 401로 로그인을 요청합니다.
+- 계정 연결은 OAuth 2.1 인가 코드와 PKCE를 씁니다. 동의 화면은 `/authorize.html`, 구현은 src/oauth.rs입니다. 접속 토큰은 한 시간, 갱신 토큰은 마지막 갱신 후 90일 동안 쓸 수 있고 해시만 저장합니다. 이용자는 계정 화면에서 연결을 끊을 수 있으며, 비밀번호를 재설정하거나 탈퇴하면 모든 연결이 끊깁니다.
 - 상태를 저장하지 않는 2026-07-28 규격과 `initialize`로 시작하는 2025-11-25, 2025-06-18 규격을 지원합니다. 구현은 src/mcp.rs에 있습니다.
 
 내 컴퓨터에서는 서버를 실행한 뒤 `claude mcp add --transport http geultarae http://127.0.0.1:4173/mcp`로 연결합니다.
@@ -49,7 +51,7 @@ Rust 엔진을 공유하는 네이티브 앱은 [apps](apps/README.md)에 있습
 
 같은 저장소에서 main을 대상으로 연 PR은 검토 준비가 되면 GitHub 자동 병합을 예약합니다. CI와 ARM64 검사가 모두 통과하고 최신 main과 충돌이 없어야 병합됩니다. 변경을 보류할 때는 Draft로 전환하세요.
 
-병합 후 [Yeobaek 워크플로](https://github.com/wndgur2/yeobaek/actions/workflows/pipeline.yml)가 main을 다시 검증하고 운영 서버에 배포합니다. 봇 병합으로 push 이벤트가 생략된 경우 Verify post-merge trigger가 해당 커밋의 실행 여부를 확인하고 빠진 실행만 요청합니다. 배포 실패 시 [복구 절차](deploy/compose.md)를 참고하세요.
+병합 후 [Yeobaek 워크플로](https://github.com/wndgur2/geultarae/actions/workflows/pipeline.yml)가 main을 다시 검증하고 운영 서버에 배포합니다. 봇 병합으로 push 이벤트가 생략된 경우 Verify post-merge trigger가 해당 커밋의 실행 여부를 확인하고 빠진 실행만 요청합니다. 배포 실패 시 [복구 절차](deploy/compose.md)를 참고하세요.
 
 ## 테스트와 운영
 

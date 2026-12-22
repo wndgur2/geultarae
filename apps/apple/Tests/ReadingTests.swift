@@ -117,7 +117,10 @@ final class ReadingTests: XCTestCase {
     #else
       let segment = app.radioButtons[title].firstMatch
     #endif
-    XCTAssertTrue(segment.waitForExistence(timeout: 10), app.debugDescription)
+    // A sheet on macOS lists its controls before they can be clicked.
+    let ready = expectation { segment.exists && segment.isHittable }
+    let shown = XCTWaiter.wait(for: [ready], timeout: 20)
+    XCTAssertEqual(shown, .completed, app.debugDescription)
     press(segment)
     let chosen = expectation { segment.isSelected || segment.value as? Int == 1 }
     let result = XCTWaiter.wait(for: [chosen], timeout: 10)

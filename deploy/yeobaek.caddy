@@ -1,4 +1,6 @@
-yeobaek.sam-lee.cloud {
+# The old address has no DNS record now. If it gets one again, public/move.js
+# sends web readers to the new address with their saved books.
+geultarae.sam-lee.cloud, yeobaek.sam-lee.cloud {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"

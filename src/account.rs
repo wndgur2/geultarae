@@ -78,6 +78,8 @@ pub fn auth(
                 return Err(failed());
             }
             t.execute("DELETE FROM sessions WHERE user=?", [&name])?;
+            t.execute("DELETE FROM codes WHERE user=?", [&name])?;
+            t.execute("DELETE FROM grants WHERE user=?", [&name])?;
         }
     } else {
         if !t.query_row(
