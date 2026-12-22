@@ -125,6 +125,18 @@ await call("sync", reader, { id: "s0", pos: null, saved: false });
 await call("sync", reader, { id, pos: [2, 0.4], saved: true });
 assert.equal((await call("me", reader)).shelf[0].pos, "[2,0.4]");
 await call("activity", reader, { id });
+assert.deepEqual(await call("views"), {});
+for (const [who, views] of [
+  [reader, 1],
+  [reader, 1],
+  [author, 2],
+  ["", 3],
+  ["", 3],
+])
+  assert.deepEqual(await call("view", who, { id }), { views });
+assert.deepEqual(await call("view", "", { id: "s8" }), { views: 1 });
+for (const id of ["s9", "0".repeat(32)]) await call("view", "", { id }, 404);
+assert.deepEqual(await call("views"), { [id]: 3, s8: 1 });
 await call("report", reader, { id, reason: "검토 요청" });
 assert.equal((await call("admin", admin)).reports[0].book, id);
 await call("moderate", reader, { id, decision: "hide" }, 404);
@@ -143,6 +155,8 @@ assert.ok((await call("mine", author))[0].appealed);
 assert.equal((await call("admin", admin)).reports[0].appeal, "직접 쓴 글");
 assert.equal((await body()).status, 404);
 assert.equal((await call("books")).length, 0);
+assert.deepEqual(await call("views"), { s8: 1 });
+await call("view", reader, { id }, 404);
 await call(profile, "", undefined, 404);
 await call("subscribe", reader, subscription, 404);
 await call("moderate", admin, { id, decision: "restore" });
@@ -152,6 +166,7 @@ assert.equal((await call("mine", author))[0].hidden, null);
 const backup = resolve(process.env.YB_DATA, "snapshot.db");
 execFileSync(exe, ["--backup", backup]);
 await call("remove", author, { id });
+assert.deepEqual(await call("views"), { s8: 1 });
 assert.equal((await body()).status, 404);
 assert.equal((await call("me", reader)).shelf.length, 0);
 await call("logout", admin, {});

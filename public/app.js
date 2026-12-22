@@ -56,6 +56,7 @@ const genres = ["전체", "소설", "에세이", "인문", "자기계발", "여�
   article = $("article"),
   toc = $("#toc");
 let books = [],
+  views = {},
   genre = "전체",
   current,
   part,
@@ -506,6 +507,7 @@ function render() {
         ls,
         clearHistory,
         reason: reasons.get(b.id),
+        views: views[b.id],
       }),
     ),
   );
@@ -613,6 +615,10 @@ async function openBook(b, restoring = false, passage = null) {
     }
   }
   if (req !== opening) return;
+  // A missed view must not get in the way of reading.
+  api("view", { id: b.id })
+    .then((reply) => (views[b.id] = reply.views))
+    .catch(() => {});
   $("#report").hidden = b.tile !== undefined;
   $("#reader").setAttribute("aria-label", b.title + " 읽기");
 
@@ -1517,7 +1523,11 @@ $("#share").onclick = async () => {
 $("#theme").value = localStorage.getItem("ds-theme") || "";
 $("#theme").onchange = (e) => ds.setTheme(e.target.value);
 async function refresh() {
-  books = await api("books");
+  // The feed works without the counts.
+  [books, views] = await Promise.all([
+    api("books"),
+    api("views").catch(() => views),
+  ]);
   index = null;
   const initial = !catalogReady;
   catalogReady = true;
