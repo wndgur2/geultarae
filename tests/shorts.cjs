@@ -184,6 +184,36 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector(".card");
     assert.ok(p.url().endsWith("#new"));
 
+    // A fixed background survives a reload and stays out of the other views.
+    const color = () =>
+      p
+        .locator(".short")
+        .first()
+        .evaluate((e) => getComputedStyle(e).backgroundColor);
+    const scheme = () =>
+      p.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    await p.click('a[href="#shorts"]');
+    const tint = await color();
+    await p.click("#shortsMore");
+    await p.locator("#shortsMenu").getByText("설정").click();
+    await p.locator(".pageColors").getByText("검정").click();
+    assert.equal(await color(), "rgb(0, 0, 0)");
+    await p.keyboard.press("Escape");
+    await p.reload();
+    await p.waitForSelector(".short blockquote");
+    assert.equal(await color(), "rgb(0, 0, 0)");
+    assert.equal(await scheme(), "dark");
+    await p.click("#shortsBack");
+    await p.waitForSelector(".card");
+    assert.equal(await scheme(), "light dark");
+    await p.click('a[href="#shorts"]');
+    await p.click("#shortsMore");
+    await p.locator("#shortsMenu").getByText("설정").click();
+    await p.locator(".pageColors").getByText("표지 색").click();
+    assert.notEqual(await color(), "rgb(0, 0, 0)");
+    assert.ok(tint.startsWith("rgb"));
+    await p.keyboard.press("Escape");
+
     // Losing the connection leaves a way to continue.
     await p.route("**/books/*.js", (r) => r.abort());
     await p.route("**/data/**", (r) => r.abort());
