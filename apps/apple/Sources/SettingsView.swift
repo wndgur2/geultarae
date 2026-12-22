@@ -78,7 +78,7 @@ struct SettingsView: View {
       }
       Section("정보") {
         NavigationLink("이용 안내 및 개인정보") { PolicyView() }
-        Link("웹에서 글타래 열기", destination: model.site)
+        Link("웹에서 글타래 열기", destination: model.site).foregroundStyle(Color.brand)
         LabeledContent("버전", value: version)
       }
     }

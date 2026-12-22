@@ -53,10 +53,12 @@ final class ReadingTests: XCTestCase {
   }
 
   func testShortsOpenTheBookAtThePassage() {
-    let tab = app.descendants(matching: .any).matching(
-      NSPredicate(format: "label == '쇼츠' OR title == '쇼츠'")
-    ).firstMatch
-    XCTAssertTrue(tab.waitForExistence(timeout: 30))
+    #if os(iOS)
+      let tab = app.buttons["쇼츠"].firstMatch
+    #else
+      let tab = app.staticTexts.matching(NSPredicate(format: "value == '쇼츠'")).firstMatch
+    #endif
+    XCTAssertTrue(tab.waitForExistence(timeout: 30), app.debugDescription)
     press(tab)
     let quote = element("passage-0")
     XCTAssertTrue(quote.waitForExistence(timeout: 20), app.debugDescription)
@@ -94,9 +96,23 @@ final class ReadingTests: XCTestCase {
     #endif
     XCTAssertTrue(element("theme").waitForExistence(timeout: 10), app.debugDescription)
     capture("settings")
-    press(app.descendants(matching: .any).matching(NSPredicate(format: "label == '어둡게'")).firstMatch)
+    choose("어둡게")
     capture("settings-dark")
-    press(app.descendants(matching: .any).matching(NSPredicate(format: "label == '자동'")).firstMatch)
+    choose("자동")
+  }
+
+  /// Presses a segment and waits until it is chosen.
+  private func choose(_ title: String) {
+    #if os(iOS)
+      let segment = app.buttons[title].firstMatch
+    #else
+      let segment = app.radioButtons[title].firstMatch
+    #endif
+    XCTAssertTrue(segment.waitForExistence(timeout: 10), app.debugDescription)
+    press(segment)
+    let chosen = expectation { segment.isSelected || segment.value as? Int == 1 }
+    let result = XCTWaiter.wait(for: [chosen], timeout: 10)
+    XCTAssertEqual(result, .completed, app.debugDescription)
   }
 
   private func element(_ id: String) -> XCUIElement {
