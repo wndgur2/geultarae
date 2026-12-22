@@ -619,7 +619,7 @@ async function openBook(b, restoring = false, passage = null) {
   if (!restoring) history.pushState({ reading: b.id }, "");
   current = b;
   setQuiet(false);
-  setColumns(localStorage.readerColumns === "1" ? 1 : 2);
+  setColumns();
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
   mark($("#keep"), b);
@@ -633,7 +633,10 @@ async function openBook(b, restoring = false, passage = null) {
   else loadPart(n, f);
 }
 let columns, stride, position, readingAnchor;
-function setColumns(count) {
+// Two pages need a wide screen, as in the apps. The saved choice stays as it is.
+const wide = matchMedia("(min-width: 760px)");
+function setColumns() {
+  const count = wide.matches && localStorage.readerColumns !== "1" ? 2 : 1;
   columns = count;
   reader.dataset.columns = String(count);
   for (const button of document.querySelectorAll("#viewMode button"))
@@ -716,7 +719,7 @@ function reflow(change) {
 for (const button of document.querySelectorAll("#viewMode button"))
   button.onclick = () => {
     localStorage.readerColumns = button.dataset.columns;
-    reflow(() => setColumns(+button.dataset.columns));
+    reflow(setColumns);
   };
 let preload;
 function fetchPart(b, n) {
@@ -861,7 +864,7 @@ for (const [k, v] of [
     });
   };
 window.onresize = () => {
-  if (reader.open && pages) layout(position, readingAnchor);
+  if (reader.open) reflow(setColumns);
 };
 reader.addEventListener("click", (event) => {
   if (event.target === reader && reader.classList.contains("quiet"))

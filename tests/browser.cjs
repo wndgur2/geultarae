@@ -67,6 +67,13 @@ const { chromium } = require("playwright-core"),
     );
     await click(".card");
     await p.waitForSelector("article p");
+    assert.equal(await p.getAttribute("#reader", "data-columns"), "1");
+    assert.equal(await p.isVisible("#viewMode"), false);
+    assert.match(await p.innerText("#reader small"), /^1 /);
+    await p.screenshot({ path: "work/reader-narrow.png" });
+    // Widening the window brings back two pages.
+    await p.setViewportSize({ width: 800, height: 600 });
+    await p.waitForSelector('#reader[data-columns="2"]');
     assert.equal(await p.locator("#toc option").count(), 10);
     assert.equal(await p.getAttribute("#reader", "data-columns"), "2");
     assert.match(await p.innerText("#reader small"), /^1–2 /);
@@ -90,6 +97,9 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.innerText("#reader small"), spread);
     await p.keyboard.press("ArrowLeft");
     assert.match(await p.innerText("#reader small"), /^1–2 /);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForSelector('#reader[data-columns="1"]');
+    assert.match(await p.innerText("#reader small"), /^1 /);
     await click("article");
     await p.selectOption("#toc", "9");
     await p.waitForSelector("#reader.quiet");
@@ -248,7 +258,6 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#search input"), name);
     await click(".card");
     await p.waitForSelector("article p");
-    await click('[data-columns="1"]');
     await click("#next");
     assert.match(await p.innerText("#reader small"), /^2 /);
     await click("article");
