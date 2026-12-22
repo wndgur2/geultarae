@@ -17,6 +17,7 @@ final class PublishingTests: AppTests {
     press(reveal("submit"))
     let manuscript = element("manuscript")
     XCTAssertTrue(manuscript.waitForExistence(timeout: 20), app.debugDescription)
+    declineToSavePassword()
     capture("editor")
     press(manuscript)
     let titled = app.textFields["title"].firstMatch.waitForExistence(timeout: 20)
@@ -62,9 +63,22 @@ final class PublishingTests: AppTests {
     ).firstMatch
   }
 
+  /// iOS asks a moment after signing in, on top of the app.
+  private func declineToSavePassword() {
+    #if os(iOS)
+      let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      let choices = [app!, system].map { $0.buttons["Not Now"].firstMatch }
+      let asked = expectation { choices.contains { $0.exists && $0.isHittable } }
+      guard XCTWaiter.wait(for: [asked], timeout: 10) == .completed else { return }
+      choices.first { $0.exists && $0.isHittable }?.tap()
+      wait(for: [expectation { !choices.contains { $0.exists } }], timeout: 10)
+    #endif
+  }
+
   private func type(_ text: String, into id: String) {
     let field = element(id)
     XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
+    XCTAssertTrue(field.isHittable, id + covering())
     press(field)
     field.typeText(text)
   }
@@ -85,18 +99,39 @@ final class PublishingTests: AppTests {
     XCTAssertEqual(XCTWaiter.wait(for: [isOn], timeout: 10), .completed, app.debugDescription)
   }
 
+  /// What the system shows, in case it covers the app.
+  private func covering() -> String {
+    #if os(iOS)
+      XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription
+        + app.debugDescription
+    #else
+      app.debugDescription
+    #endif
+  }
+
   /// Scrolls down to a control. Forms on iOS don't list what is far below.
   private func reveal(_ id: String) -> XCUIElement {
     let found = element(id)
     _ = found.waitForExistence(timeout: 2)
-    for _ in 0..<8 where !(found.exists && found.isHittable) {
+    for _ in 0..<8 where !canPress(found) {
       #if os(iOS)
         app.swipeUp(velocity: .slow)
       #else
         app.sheets.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -150)
       #endif
     }
-    XCTAssertTrue(found.exists && found.isHittable, "\(id)\n\(app.debugDescription)")
+    XCTAssertTrue(canPress(found), id + covering())
     return found
+  }
+
+  private func canPress(_ element: XCUIElement) -> Bool {
+    guard element.exists, element.isHittable else { return false }
+    #if os(macOS)
+      // Below the form is a bar with buttons, which would take the click.
+      let sheet = app.sheets.firstMatch
+      return !sheet.exists || element.frame.maxY < sheet.frame.maxY - 60
+    #else
+      return true
+    #endif
   }
 }
