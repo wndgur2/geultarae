@@ -73,10 +73,14 @@ struct AccountView: View {
       if mode == .signUp {
         Toggle("만 14세 이상이에요.", isOn: $isOldEnough)
           .accessibilityIdentifier("old-enough")
-        Toggle("[이용약관](\(model.engine.termsLink()))에 동의해요.", isOn: $agreed)
+        Toggle(isOn: $agreed) {
+          Text(linked("[이용약관](\(model.engine.termsLink()))에 동의해요."))
+        }
           .accessibilityIdentifier("agreed")
         Text(
-          "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. [개인정보 처리방침](\(model.engine.privacyLink()))에서 자세히 볼 수 있어요."
+          linked(
+            "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. [개인정보 처리방침](\(model.engine.privacyLink()))에서 자세히 볼 수 있어요."
+          )
         )
         .font(.footnote)
         .foregroundStyle(Color.faint)
@@ -100,6 +104,11 @@ struct AccountView: View {
         if recovery == nil { dismiss() }
       }
     }
+  }
+
+  /// `Text` doesn't fill in addresses inside Markdown links.
+  private func linked(_ markdown: String) -> AttributedString {
+    (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
   }
 
   @ViewBuilder private func saveCode(_ code: String) -> some View {
