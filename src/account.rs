@@ -29,6 +29,9 @@ pub fn auth(
         return Err("비밀번호를 12자 이상 입력하세요.".into());
     }
     let failed = || Failure(401, "아이디와 인증 정보를 확인해 주세요.".into());
+    if key == "signup" && v["agreed"] != true {
+        return Err("만 14세 이상인지와 이용약관 동의를 확인해 주세요.".into());
+    }
     let argon = Argon2::default();
     let mut recovery = None;
     let hash = if matches!(key, "recover" | "signup") {
@@ -62,6 +65,10 @@ pub fn auth(
             {
                 return Err("이미 사용 중인 아이디입니다.".into());
             }
+            t.execute(
+                "INSERT INTO consents VALUES(?,'signup',?,unixepoch())",
+                [&name, TERMS],
+            )?;
         } else {
             if t.execute(
                 "UPDATE users SET password=?,recovery=? WHERE name=? AND recovery=?",

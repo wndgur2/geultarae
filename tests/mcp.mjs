@@ -154,7 +154,7 @@ async function api(path, data, headers = {}) {
   return value;
 }
 const password = crypto.randomUUID();
-await api("signup", { name: "mcp_author", password });
+await api("signup", { name: "mcp_author", password, agreed: true });
 const secret = "봉투 안에는 열쇠가 있었다.";
 const { id } = await api("import", `# 처음\n${secret}\n# 다음\n끝.`, {
   "X-Format": "md",
@@ -166,6 +166,7 @@ const meta = {
   description: "짧은 소개",
   genre: "기타",
   rights: true,
+  license: true,
 };
 await api("publish", meta);
 const found =
