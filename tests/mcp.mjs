@@ -153,7 +153,7 @@ async function api(path, data, headers = {}) {
   cookie ||= response.headers.get("set-cookie").split(";")[0];
   return value;
 }
-const password = "only-for-tests-741";
+const password = crypto.randomUUID();
 await api("signup", { name: "mcp_author", password });
 const secret = "봉투 안에는 열쇠가 있었다.";
 const { id } = await api("import", `# 처음\n${secret}\n# 다음\n끝.`, {
