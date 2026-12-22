@@ -17,7 +17,7 @@ mod store;
 
 pub use catalog::{Listing, ORIGINALS};
 use client::Client;
-use pictures::{paragraph, Paragraph};
+use pictures::{paragraph, paragraphs, Paragraph};
 use recommend::{Index, Past};
 use serde_json::{json, Value};
 use shelf::{Shelf, FINISHED};
@@ -402,18 +402,12 @@ impl Engine {
 
     /// The text of an opened book.
     pub fn part(&self, id: String, part: u32) -> Result<Part> {
-        let lines = |text: &str| {
-            text.lines()
-                .filter(|line| !line.is_empty())
-                .map(paragraph)
-                .collect()
-        };
         if let Some(chapters) = catalog::manuscript(&id) {
             let (title, text) = chapters.get(part as usize).ok_or(EngineError::Missing)?;
             return Ok(Part {
                 title: Some((*title).into()),
                 introduction: None,
-                paragraphs: lines(text),
+                paragraphs: paragraphs(text),
             });
         }
         let text = self.text(&id, part)?;
@@ -430,7 +424,7 @@ impl Engine {
                 .as_str()
                 .filter(|text| part == 0 && !text.is_empty())
                 .map(String::from),
-            paragraphs: lines(&String::from_utf8_lossy(&text)),
+            paragraphs: paragraphs(&String::from_utf8_lossy(&text)),
         })
     }
 

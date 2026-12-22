@@ -189,6 +189,10 @@ article h2 {
 article p {
   margin: 0 0 1em;
 }
+/* As high as an empty paragraph. */
+article p.gap {
+  margin-bottom: 4em;
+}
 article figure {
   margin: 0 0 1em;
   break-inside: avoid;

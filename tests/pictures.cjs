@@ -1,4 +1,4 @@
-// Pictures inside a manuscript show in the reader where the author put them.
+// Pictures and stanzas of a manuscript show in the reader where the author put them.
 const { chromium } = require("playwright-core"),
   assert = require("node:assert/strict");
 const host = "http://127.0.0.1:4273";
@@ -69,7 +69,10 @@ async function publish(draft, title) {
     const text = await (await data(id, "0.txt")).text();
     const next = await (await data(id, "1.txt")).text();
     // Poppler may move a word in another font to a line of its own.
-    assert.match(text, /^ONE[^\ufffc]*\ufffc0 \d+ \d+\n[^\ufffc]*TWO[^\ufffc]*$/);
+    assert.match(
+      text,
+      /^ONE[^\ufffc]*\ufffc0 \d+ \d+\n[^\ufffc]*TWO[^\ufffc]*$/,
+    );
     assert.match(next, /^THREE\n\ufffc1 \d+ \d+\nFOUR\n$/);
     const [, w, h] = text.match(/\ufffc0 (\d+) (\d+)/);
     assert.ok(Math.abs(w / h - 1.5) < 0.02, `${w} × ${h}`);
@@ -108,7 +111,9 @@ async function publish(draft, title) {
           ),
         );
         const shown = await p.evaluate(() => {
-          const page = document.querySelector("article").getBoundingClientRect();
+          const page = document
+            .querySelector("article")
+            .getBoundingClientRect();
           return [...document.querySelectorAll("article img")]
             .map((i) => [i.alt, i.getBoundingClientRect(), i])
             .filter(([, r]) => r.right > page.left && r.left < page.right)
@@ -137,6 +142,40 @@ async function publish(draft, title) {
       assert.deepEqual(alts, ["넓은 그림", "긴 그림"], `at ${width}`);
       await p.close();
     }
+    await call("remove", { id });
+
+    // Stanzas stand apart, and paragraphs of prose as close as ever.
+    const verse =
+      "# 비고\n\n칸이 좁다.\n손가락 하나면 찬다.\n\n꺼내서\n읽었다.\n";
+    // Longer than a line of a poem, and short enough for one column.
+    const line = some.slice(0, 60);
+    const prose = `# 산문\n\n${line}\n\n${line}\n\n${line}\n`;
+    draft = await call("import", verse + prose, "md");
+    id = await publish(draft, "시와 산문");
+    const p = await b.newPage({ viewport: { width: 1360, height: 900 } });
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.goto(`${host}/#read/${id}`);
+    const spaces = () =>
+      p.evaluate(() => {
+        const size = parseFloat(
+          getComputedStyle(document.querySelector("article")).fontSize,
+        );
+        const boxes = [...document.querySelectorAll("article p")].map((box) =>
+          box.getBoundingClientRect(),
+        );
+        return boxes
+          .slice(1)
+          .map((box, i) => Math.round((box.top - boxes[i].bottom) / size));
+      });
+    await p.waitForSelector("#reader[open] article .gap");
+    assert.deepEqual(await spaces(), [1, 4, 1]);
+    await p.screenshot({ path: "work/stanzas.png" });
+    await p.keyboard.press("ArrowRight");
+    await p.waitForFunction(() =>
+      document.querySelector("article h2")?.textContent.includes("산문"),
+    );
+    assert.deepEqual(await spaces(), [1, 1]);
+    await p.close();
     await call("remove", { id });
     assert.deepEqual(errors, []);
     console.log("Pictures OK");

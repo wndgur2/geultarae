@@ -225,7 +225,7 @@ fn tools() -> V {
             "description":"이용자의 원고를 비공개로 올립니다. 아직 공개되지 않으며 24시간 뒤 지워집니다. 계정마다 원고 하나만 두므로 새로 올리면 앞서 올린 원고를 바꿉니다. 긴 원고는 장 단위로 나누어, 돌려받은 draft를 넣고 차례대로 부르세요. 이용자가 쓴 글을 줄이거나 고치지 말고 그대로 보내세요.",
             "inputSchema":{"type":"object","additionalProperties":false,"required":["text"],"properties":{
                 "text":{"type":"string","minLength":1,"maxLength":150000,
-                    "description":"원고. 장 제목은 Markdown 제목(# 1장)으로 씁니다. 굵게 같은 다른 Markdown 표시는 글자 그대로 보입니다."},
+                    "description":"원고. 장 제목은 Markdown 제목(# 1장)으로 씁니다. 굵게 같은 다른 Markdown 표시는 글자 그대로 보입니다. 시의 연 사이는 빈 줄로 띄우면 그대로 보이니 다른 글자를 넣지 마세요."},
                 "draft":{"type":"string","description":"이어서 올릴 때 앞선 save_draft가 알려 준 draft"}
             }}
         },

@@ -89,7 +89,7 @@ class PublishingTest {
     companion object {
         @BeforeClass
         @JvmStatic
-        fun connect() = startWith("http://127.0.0.1:4173", "# 하나\n첫 문장입니다.\n![등대]($PICTURE)\n# 둘\n끝.")
+        fun connect() = startWith("http://127.0.0.1:4173", "# 하나\n첫 문장입니다.\n![등대]($PICTURE)\n첫 연의 첫 줄\n첫 연의 끝줄\n\n둘째 연의 첫 줄\n둘째 연의 끝줄\n# 둘\n끝.")
 
         private const val PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABQAQMAAADoVSPKAAAABlBMVEUcXXgUMjxmS9t8AAAAx0lEQVR4nO2RsW0EMAwDz4SLdHaRAYxMomzmDTJi1nATMAX9xdfpglcjEwIPlAyvetVfa6e9gQBaRb9frRX9cXWf0Z/XPk66d+azA9Co6CUAxIquBkDncuwNMHwQ0KAAJh0BggWwEAI6MRbhDPsE4y1gQg+GErB4YJKkMutcjm1vGLaPMqMy67orr2SQ4mMmY2MzbPsEY1WY/WbTSvYkB83s1oKBE5/3iL/HR+U2Unys/IHa9c26t/uK/6Th7zx+0pp5KvG/9C88T1KeRUjCpwAAAABJRU5ErkJggg=="
     }

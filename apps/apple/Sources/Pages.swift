@@ -151,7 +151,8 @@ struct Pages {
     for paragraph in part.paragraphs {
       starts.append(text.length)
       switch paragraph {
-      case .words(let words): add(words, after: fontSize * 0.8)
+      // A gap is as high as an empty paragraph.
+      case .words(let words, let gap): add(words, after: fontSize * (gap ? 3.5 : 0.8))
       case .picture(let number, let width, let height, let description):
         addPicture(number, CGFloat(width), CGFloat(height), description)
       }

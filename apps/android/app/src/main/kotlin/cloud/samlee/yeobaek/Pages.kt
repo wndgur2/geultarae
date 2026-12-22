@@ -25,6 +25,8 @@ import cloud.samlee.yeobaek.engine.Part
 /** One part of a book, set in type and cut into pages between lines. */
 class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Float, density: Density) {
     private val starts = mutableListOf<Int>()
+    /** Where the spaces between stanzas are in the text. */
+    private val gaps = mutableSetOf<Int>()
     private val pictures = mutableListOf<Pair<Paragraph.Picture, AnnotatedString.Range<Placeholder>>>()
 
     /** Lines [first, end) of the layout. */
@@ -50,10 +52,11 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
         for (line in 0 until layout.lineCount) {
             if (line > first && layout.getLineBottom(line) - layout.getLineTop(first) > area.height) {
                 add(Page(layout, first, line))
-                first = line
+                // The next page starts with words.
+                first = if (layout.getLineStart(line) in gaps) line + 1 else line
             }
         }
-        add(Page(layout, first, layout.lineCount))
+        if (first < layout.lineCount) add(Page(layout, first, layout.lineCount))
     }
 
     fun pageAt(character: Int) = pages.indexOfLast { it.character <= character }.coerceAtLeast(0)
@@ -69,7 +72,7 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
             picture.first to Rect(corner, place.size)
         }
 
-    /** Fills `starts` and `pictures`. */
+    /** Fills `starts`, `gaps` and `pictures`. */
     private fun compose(part: Part, fontSize: Float, density: Density): AnnotatedString = buildAnnotatedString {
         /** An empty line of its own height separates paragraphs. */
         fun space(height: Float) {
@@ -89,7 +92,11 @@ class Pages(part: Part, measurer: TextMeasurer, val size: IntSize, fontSize: Flo
         for (paragraph in part.paragraphs) {
             starts += length
             when (paragraph) {
-                is Paragraph.Words -> add(paragraph.text, after = .8f)
+                // A gap is as high as an empty paragraph.
+                is Paragraph.Words -> {
+                    if (paragraph.gap) gaps += length + paragraph.text.length
+                    add(paragraph.text, after = if (paragraph.gap) 3.5f else .8f)
+                }
                 is Paragraph.Picture -> {
                     val start = length
                     // Of the smallest type, so that the line is as high as the picture.
