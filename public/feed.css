@@ -78,6 +78,7 @@ nav {
 }
 #account span {
   max-width: 9ch;
+  line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
