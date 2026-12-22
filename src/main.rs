@@ -11,6 +11,7 @@ use tiny_http::{Header, Request, Response, Server};
 mod account;
 mod convert;
 mod limits;
+mod mcp;
 mod press;
 #[derive(Debug)]
 struct Failure(u16, String);
@@ -94,12 +95,17 @@ fn cleanup(c: &Db) -> rusqlite::Result<()> {
     c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
     Ok(())
 }
-fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
-    let method = r.method().as_str().to_owned();
+/// Without the TLS proxy, only this machine may call the server.
+fn local_only(r: &Request) -> Result<()> {
     let host = header(r, "Host").split(':').next().unwrap_or("");
     if env::var_os("YB_SECURE").is_none() && !matches!(host, "127.0.0.1" | "localhost") {
         return Err(Failure(403, "서비스 주소를 확인하세요.".into()));
     }
+    Ok(())
+}
+fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
+    let method = r.method().as_str().to_owned();
+    local_only(r)?;
     let mut c = db()?;
     if key == "health" {
         c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get::<_, i64>(0))?;
@@ -304,12 +310,14 @@ fn handle(mut r: Request, root: &std::path::Path) {
     let url = r.url().split('?').next().unwrap().to_owned();
     let mut cookie = None;
     let result = if let Some(key) = url.strip_prefix("/api/") {
-        api(&mut r, key, &mut cookie).map(|v| ("application/json", v.to_string().into_bytes()))
+        api(&mut r, key, &mut cookie).map(|v| (200, "application/json", v.to_string().into_bytes()))
+    } else if url == "/mcp" {
+        mcp::handle(&mut r, root).map(|(code, data)| (code, "application/json", data))
     } else {
-        asset(&url, root)
+        asset(&url, root).map(|(mime, data)| (200, mime, data))
     };
     let (code, mime, data) = match result {
-        Ok((m, b)) => (200, m, b),
+        Ok(reply) => reply,
         Err(Failure(code, msg)) => (
             code,
             "application/json",
@@ -326,12 +334,15 @@ fn handle(mut r: Request, root: &std::path::Path) {
         "Cache-Control",
         if url.starts_with("/art/") {
             "public, max-age=86400"
-        } else if url.starts_with("/api/") || url.starts_with("/data/") {
+        } else if url == "/mcp" || url.starts_with("/api/") || url.starts_with("/data/") {
             "private, no-store"
         } else {
             "no-cache"
         },
     );
+    if code == 405 {
+        add("Allow", "POST");
+    }
     if let Some(token) = cookie {
         add(
             "Set-Cookie",

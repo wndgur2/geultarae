@@ -284,6 +284,8 @@ const { chromium } = require("playwright-core"),
     await fill("[name=password]", password + "1");
     await btn("계정과 출판물 영구 삭제");
     await p.waitForSelector("#account[aria-label=로그인]");
+    await p.getByRole("link", { name: "AI에서 읽기", exact: true }).click();
+    await p.waitForSelector("#address:has-text('" + host + "/mcp')");
     assert.deepEqual(errors, []);
     console.log("browser OK");
   } catch (e) {
