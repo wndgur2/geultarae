@@ -1,6 +1,6 @@
-# 여백 ARM64 서버 운영
+# 글타래 ARM64 서버 운영
 
-[여백](https://yeobaek.sam-lee.cloud)은 기존 Caddy가 HTTPS를 처리하고 Docker Compose가 여백 컨테이너 하나를 관리합니다. 기존 systemd 설치 방법과 함께 적용하지 마세요. 본문과 계정은 서버의 SQLite에만 저장합니다.
+[글타래](https://yeobaek.sam-lee.cloud)은 기존 Caddy가 HTTPS를 처리하고 Docker Compose가 글타래 컨테이너 하나를 관리합니다. 기존 systemd 설치 방법과 함께 적용하지 마세요. 본문과 계정은 서버의 SQLite에만 저장합니다.
 
 ## 최초 설치
 
