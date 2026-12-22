@@ -8,27 +8,44 @@ struct Pages {
   let ranges: [CFRange]
   /// Where each paragraph begins in `text`.
   let starts: [Int]
+  /// The pictures of each page.
+  let pictures: [[Picture]]
   private let setter: CTFramesetter
+
+  struct Picture: Identifiable {
+    /// Its order in the part. The same picture can appear twice.
+    let id: Int
+    let number: UInt32
+    let description: String
+    /// Its place on the page, from the top left.
+    var place: CGRect
+  }
 
   init(_ part: Part, size: CGSize, fontSize: CGFloat, fontName: String) {
     self.size = size
-    (text, starts) = Self.compose(part, fontSize: fontSize, fontName: fontName)
+    let room: [Picture]
+    (text, starts, room) = Self.compose(part, size: size, fontSize: fontSize, fontName: fontName)
     setter = CTFramesetterCreateWithAttributedString(text)
     var ranges: [CFRange] = []
+    var pictures: [[Picture]] = []
     var start = 0
     while start < text.length {
-      let shown = CTFrameGetVisibleStringRange(Self.frame(setter, start, size))
+      let frame = Self.frame(setter, start, size)
+      let shown = CTFrameGetVisibleStringRange(frame)
       guard shown.length > 0 else { break }
       ranges.append(shown)
+      pictures.append(room.isEmpty ? [] : Self.place(room, in: frame, size))
       start = shown.location + shown.length
     }
     self.ranges = ranges.isEmpty ? [CFRange(location: 0, length: text.length)] : ranges
+    self.pictures = ranges.isEmpty ? [[]] : pictures
   }
 
   func string(_ page: Int) -> String {
     let range = ranges[page]
     return (text.string as NSString)
       .substring(with: NSRange(location: range.location, length: range.length))
+      .replacingOccurrences(of: Self.mark, with: "")
   }
 
   func page(at character: Int) -> Int {
@@ -50,11 +67,67 @@ struct Pages {
     return CTFramesetterCreateFrame(setter, CFRange(location: start, length: 0), path, nil)
   }
 
-  private static func compose(_ part: Part, fontSize: CGFloat, fontName: String)
-    -> (NSAttributedString, [Int])
+  /// Stands for a picture in the text, with its index as an attribute.
+  private static let mark = "\u{fffc}"
+  private static let index = NSAttributedString.Key("picture")
+
+  private static func place(_ pictures: [Picture], in frame: CTFrame, _ size: CGSize) -> [Picture] {
+    let lines = CTFrameGetLines(frame) as! [CTLine]
+    var origins = [CGPoint](repeating: .zero, count: lines.count)
+    CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+    return zip(lines, origins).flatMap { line, origin in
+      (CTLineGetGlyphRuns(line) as! [CTRun]).compactMap { run -> Picture? in
+        let attributes = CTRunGetAttributes(run) as NSDictionary
+        guard let n = attributes[index.rawValue] as? Int else { return nil }
+        var picture = pictures[n]
+        picture.place.origin = CGPoint(
+          x: (size.width - picture.place.width) / 2,
+          y: size.height - origin.y - picture.place.height)
+        return picture
+      }
+    }
+  }
+
+  /// Keeps room for a picture on a line of its own.
+  private static func room(for size: CGSize) -> CTRunDelegate? {
+    final class Room {
+      let size: CGSize
+      init(_ size: CGSize) { self.size = size }
+    }
+    var callbacks = CTRunDelegateCallbacks(
+      version: kCTRunDelegateCurrentVersion,
+      dealloc: { Unmanaged<Room>.fromOpaque($0).release() },
+      getAscent: { Unmanaged<Room>.fromOpaque($0).takeUnretainedValue().size.height },
+      getDescent: { _ in 0 },
+      getWidth: { Unmanaged<Room>.fromOpaque($0).takeUnretainedValue().size.width })
+    return CTRunDelegateCreate(&callbacks, Unmanaged.passRetained(Room(size)).toOpaque())
+  }
+
+  private static func compose(_ part: Part, size: CGSize, fontSize: CGFloat, fontName: String)
+    -> (NSAttributedString, [Int], [Picture])
   {
     let text = NSMutableAttributedString()
     var starts: [Int] = []
+    var pictures: [Picture] = []
+    /// At its own size, or smaller to fit on a page.
+    func addPicture(_ number: UInt32, _ width: CGFloat, _ height: CGFloat, _ description: String) {
+      let scale = max(0, min(1, size.width / width, (size.height - 4) / height))
+      let picture = Picture(
+        id: pictures.count, number: number, description: description,
+        place: CGRect(x: 0, y: 0, width: width * scale, height: height * scale))
+      // The smallest type, so that the line is as high as the picture.
+      var attributes: [NSAttributedString.Key: Any] = [
+        .init(kCTFontAttributeName as String): CTFontCreateWithName(fontName as CFString, 1, nil),
+        .init(kCTForegroundColorFromContextAttributeName as String): true,
+        .init(kCTParagraphStyleAttributeName as String): style(line: 0, after: fontSize * 0.8),
+      ]
+      let end = NSAttributedString(string: "\n", attributes: attributes)
+      attributes[.init(kCTRunDelegateAttributeName as String)] = room(for: picture.place.size)
+      attributes[index] = pictures.count
+      text.append(NSAttributedString(string: mark, attributes: attributes))
+      text.append(end)
+      pictures.append(picture)
+    }
     func add(_ string: String, scale: CGFloat = 1, bold: Bool = false, after: CGFloat) {
       let size = fontSize * scale
       var font = CTFontCreateWithName(fontName as CFString, size, nil)
@@ -77,9 +150,13 @@ struct Pages {
     if let title = part.title { add(title, scale: 1.45, bold: true, after: fontSize * 1.2) }
     for paragraph in part.paragraphs {
       starts.append(text.length)
-      add(paragraph, after: fontSize * 0.8)
+      switch paragraph {
+      case .words(let words): add(words, after: fontSize * 0.8)
+      case .picture(let number, let width, let height, let description):
+        addPicture(number, CGFloat(width), CGFloat(height), description)
+      }
     }
-    return (text, starts)
+    return (text, starts, pictures)
   }
 
   private static func style(line: CGFloat, after: CGFloat) -> CTParagraphStyle {

@@ -2,6 +2,13 @@
 const min = 60,
   max = 180;
 const ended = /[.!?…]["'”’」』)]*$/;
+// A line that stands for a picture: this mark, number, width, height, description.
+const mark = "\ufffc";
+export const pictureOf = (line) => {
+  if (!line.startsWith(mark)) return null;
+  const [n, width, height, ...alt] = line.slice(1).split(" ");
+  return { n: +n, width: +width, height: +height, alt: alt.join(" ") };
+};
 const readable = /^["'“‘「『(]?[\p{L}\p{N}]/u;
 
 // Extracted PDF lines can break inside a sentence, so a passage may only start
@@ -15,11 +22,12 @@ export function passagesOf(text) {
       continue;
     let passage = "",
       next = i;
-    while (next < lines.length && passage.length < min) {
+    const more = () => next < lines.length && !lines[next].startsWith(mark);
+    while (more() && passage.length < min) {
       const glue = !passage ? "" : ended.test(passage) ? "\n" : " ";
       passage += glue + lines[next++].trim();
     }
-    while (next < lines.length && passage.length <= max && !ended.test(passage))
+    while (more() && passage.length <= max && !ended.test(passage))
       passage += " " + lines[next++].trim();
     if (passage.length > max) {
       let end = 0;

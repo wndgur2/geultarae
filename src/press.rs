@@ -4,24 +4,54 @@ pub fn import(c: &mut Db, r: &mut Request, user: &str) -> Result<V> {
     let kind = header(r, "X-Format").to_owned();
     let _slot = limits::slot()?;
     let raw = body(r, 25000000)?;
-    let text = convert::convert(&kind, raw)?;
+    let (text, album) = convert::convert(&kind, raw)?;
     if text.contains('\0') {
         return Err("텍스트 원고를 올려 주세요.".into());
     }
     let sections = convert::split(&text)?;
     drop(text);
     let id = random();
-    let response = json!({"id":id,"toc":sections.iter().map(|s|&s[0]).collect::<Vec<_>>(),"preview":sections[0][1].as_str().unwrap().chars().take(350).collect::<String>()});
+    let response = json!({"id":id,"toc":sections.iter().map(|s|&s[0]).collect::<Vec<_>>(),"preview":beginning(sections.iter().filter_map(|s|s[1].as_str()),350),
+        "notice":notice(album.jpegs.len(),album.missing)});
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     store(&t, user, &id, sections)?;
+    {
+        let mut stmt = t.prepare("INSERT INTO pictures VALUES(?,?,?)")?;
+        for (n, jpeg) in album.jpegs.iter().enumerate() {
+            stmt.execute(params![id, n, jpeg])?;
+        }
+    }
     t.commit()?;
     Ok(response)
 }
+/// What became of the pictures, in words for the author.
+fn notice(added: usize, missing: usize) -> String {
+    let mut words = vec![];
+    if added > 0 {
+        words.push(format!("그림 {added}개를 넣었어요."));
+    }
+    if missing > 0 {
+        words.push(format!("그림 {missing}개는 넣지 못했어요."));
+    }
+    words.join(" ")
+}
+/// The first words of the first text that has more than pictures.
+fn beginning<'a>(texts: impl Iterator<Item = &'a str>, length: usize) -> String {
+    texts
+        .map(pictures::prose)
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+        .chars()
+        .take(length)
+        .collect()
+}
 /// Keeps one draft for each account.
 fn store(c: &Db, user: &str, id: &str, sections: Vec<V>) -> Result<()> {
-    c.execute("DELETE FROM drafts WHERE user=?", [user])?;
+    c.execute("DELETE FROM drafts WHERE user=? AND id!=?", [user, id])?;
+    // Not deleted first, because its pictures would go with it.
     c.execute(
-        "INSERT INTO drafts VALUES(?,?,unixepoch(),?)",
+        "INSERT INTO drafts VALUES(?,?,unixepoch(),?)
+        ON CONFLICT(id) DO UPDATE SET created=excluded.created,content=excluded.content",
         params![id, user, V::Array(sections).to_string()],
     )?;
     Ok(())
@@ -32,7 +62,8 @@ pub fn write(c: &mut Db, user: &str, id: Option<&str>, text: &str) -> Result<(St
     if text.contains('\0') {
         return Err("텍스트 원고를 보내 주세요.".into());
     }
-    let added = convert::chapters(text)?;
+    let text = pictures::clean(text);
+    let added = convert::chapters(&text)?;
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let mut sections: Vec<V> = vec![];
     if let Some(id) = id {
@@ -151,17 +182,18 @@ pub fn publish(c: &mut Db, v: &V, user: &str, id: &str) -> Result<V> {
     drop(sections);
     let img = cover(v)?;
     let mut meta = json!({"id":id,"created":now(),"count":parts.len(),"toc":toc,"image":img.is_some(),
-        "excerpt":parts[0].chars().take(170).collect::<String>(),
-        "chars":parts.iter().map(|text|text.chars().count()).sum::<usize>()});
+        "excerpt":beginning(parts.iter().map(String::as_str),170),
+        "chars":parts.iter().map(|text|pictures::prose(text).chars().count()).sum::<usize>()});
     metadata(v, &mut meta)?;
     let t = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    if t.execute("DELETE FROM drafts WHERE id=? AND user=?", [id, user])? != 1 {
-        return Err("원고를 다시 확인하세요.".into());
-    }
     t.execute(
         "INSERT INTO books(id,user,created,meta,cover) VALUES(?,?,unixepoch(),?,?)",
         params![id, user, meta.to_string(), img],
     )?;
+    // The book takes over the pictures before the draft goes.
+    if t.execute("DELETE FROM drafts WHERE id=? AND user=?", [id, user])? != 1 {
+        return Err("원고를 다시 확인하세요.".into());
+    }
     t.execute(
         "INSERT INTO consents VALUES(?,?,?,unixepoch())",
         [user, id, TERMS],

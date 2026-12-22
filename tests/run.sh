@@ -28,6 +28,7 @@ node tests/mcp.mjs
 node tests/authorize.cjs
 node tests/browser.cjs
 node tests/shorts.cjs
+node tests/pictures.cjs
 node tests/move.cjs
 kill "$server";wait "$server" || true
 mkdir "$YB_DATA/restore"

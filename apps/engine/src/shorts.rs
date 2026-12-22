@@ -1,5 +1,5 @@
 //! Picks passages for the shorts feed, as `public/passages.js` does on the web.
-use crate::{catalog, Book, Engine, EngineError, Listing, Result};
+use crate::{catalog, pictures::MARK, Book, Engine, EngineError, Listing, Result};
 use std::{
     collections::VecDeque,
     hash::{BuildHasher, RandomState},
@@ -60,14 +60,15 @@ pub fn passages(text: &str) -> Vec<(u32, String)> {
             continue;
         }
         let (mut passage, mut next) = (String::new(), first);
-        while next < lines.len() && length(&passage) < MIN {
+        let more = |next: usize| next < lines.len() && !lines[next].starts_with(MARK);
+        while more(next) && length(&passage) < MIN {
             if !passage.is_empty() {
                 passage.push(if ended(&passage) { '\n' } else { ' ' });
             }
             passage += lines[next];
             next += 1;
         }
-        while next < lines.len() && length(&passage) <= MAX && !ended(&passage) {
+        while more(next) && length(&passage) <= MAX && !ended(&passage) {
             passage.push(' ');
             passage += lines[next];
             next += 1;

@@ -177,6 +177,7 @@ private fun Manuscript(model: Model, editor: Editor) {
     )
     editor.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     editor.draft?.let { draft ->
+        draft.notice?.let { Text(it, Modifier.testTag("notice")) }
         var opened by remember { mutableStateOf(false) }
         TextButton({ opened = !opened }) { Text("자동 목차와 본문 미리보기") }
         if (opened) {

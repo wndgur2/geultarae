@@ -13,6 +13,8 @@ mod convert;
 mod limits;
 mod mcp;
 mod oauth;
+mod pdf;
+mod pictures;
 mod press;
 #[derive(Debug)]
 struct Failure(u16, String);
@@ -322,6 +324,21 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
                 .ok_or_else(missing)?,
             ));
         }
+        if let Some(n) = file
+            .strip_suffix(".jpg")
+            .and_then(|s| s.parse::<u32>().ok())
+        {
+            return Ok((
+                "image/jpeg",
+                c.query_row(
+                    "SELECT data FROM pictures JOIN books ON id=book WHERE visible AND book=? AND n=?",
+                    params![id, n],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or_else(missing)?,
+            ));
+        }
         let n = file
             .strip_suffix(".txt")
             .and_then(|s| s.parse::<u32>().ok())
@@ -459,6 +476,7 @@ fn main() {
         _ => panic!("unknown command"),
     }
     drop(c);
+    pdf::tidy();
     let bind = env::var("YB_BIND").unwrap_or_else(|_| "127.0.0.1:4173".into());
     assert!(
         bind.starts_with("127.0.0.1:") || env::var_os("YB_SECURE").is_some(),

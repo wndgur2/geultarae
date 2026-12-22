@@ -21,6 +21,16 @@ assert.ok(
     wrapped.split("\n").filter(Boolean)[p.at].startsWith(p.text.slice(0, 10)),
   ),
 );
+// A picture is counted as a paragraph but never quoted.
+const pictured = passagesOf(
+  ["\ufffc0 30 20 등대.", sentence, "\ufffc1 30 20 바다.", sentence + sentence].join(
+    "\n",
+  ),
+);
+assert.deepEqual(
+  pictured.map((p) => [p.at, p.text]),
+  [[3, sentence + sentence]],
+);
 assert.deepEqual(passagesOf("마침표 없는 글 ".repeat(100)), []);
 const long = passagesOf(sentence.concat(" ").repeat(50))[0];
 assert.ok(long.text.length <= 180 && long.text.endsWith("."));

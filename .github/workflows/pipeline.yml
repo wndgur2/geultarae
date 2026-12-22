@@ -82,6 +82,13 @@ jobs:
           docker run -d --name app -p 127.0.0.1:8085:4173 "$IMAGE:$GITHUB_SHA"
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8085/api/health | grep -q '"ok":true'
           docker exec app sh ./backup.sh
+          # Its PDF tools are another version than the ones in CI.
+          api=http://127.0.0.1:8085/api
+          curl -fsS -D "$RUNNER_TEMP/headers" -H 'X-Yeobaek: 1' -o /dev/null "$api/signup" \
+            --data '{"name":"writer","password":"only-for-tests","agreed":true}'
+          cookie=$(grep -io 'yb=[^;]*' "$RUNNER_TEMP/headers")
+          curl -fsS -H 'X-Yeobaek: 1' -H "Cookie: $cookie" -H 'X-Format: pdf' "$api/import" \
+            --data-binary @tests/fixtures/picture.pdf | tee /dev/stderr | grep -q '그림 1개를 넣었어요."'
       - id: publish
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:

@@ -1,6 +1,9 @@
 package cloud.samlee.yeobaek
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,9 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -38,8 +44,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,8 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.key.Key
@@ -58,6 +70,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,18 +83,23 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import cloud.samlee.yeobaek.engine.Book
+import cloud.samlee.yeobaek.engine.Paragraph
 import cloud.samlee.yeobaek.engine.Part
 import cloud.samlee.yeobaek.engine.Volume
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?, close: () -> Unit) {
@@ -169,7 +187,7 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
         if (area.width == 0 || area.height == 0) return@LaunchedEffect
         val character = pages?.pages?.getOrNull(page)?.character ?: 0
         val width = (area.width - gap * (columns - 1)) / columns
-        val changed = Pages(text, measurer, IntSize(width, area.height), fontSize)
+        val changed = Pages(text, measurer, IntSize(width, area.height), fontSize, density)
         pages = changed
         val (offset, passage) = arrival to paragraph
         arrival = null
@@ -316,6 +334,14 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
                             }
                         }
                     }
+                    visible.forEachIndexed { column, it ->
+                        val left = column * (shown.size.width + gap).toFloat()
+                        for ((picture, place) in shown.picturesOn(it)) {
+                            key(book, number, picture.number) {
+                                PictureView(model, book, picture, place.translate(left, 0f))
+                            }
+                        }
+                    }
                 }
             }
             Column(hidden.padding(horizontal = 14.dp)) {
@@ -377,6 +403,33 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
         )
     }
     if (reports) ReportDialog(model, book) { reports = false }
+}
+
+/** A picture in the text. Its place is kept until it arrives. */
+@Composable
+private fun PictureView(model: Model, book: String, picture: Paragraph.Picture, place: Rect) {
+    val image by produceState<ImageBitmap?>(null, book, picture.number) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { model.engine.picture(book, picture.number) }.getOrNull()
+                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+        }
+    }
+    val size = with(LocalDensity.current) { DpSize(place.width.toDp(), place.height.toDp()) }
+    Box(
+        Modifier
+            .offset { place.topLeft.round() }
+            .size(size)
+            .clip(RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        image?.let {
+            Image(
+                it, picture.description.ifEmpty { "그림" },
+                Modifier.fillMaxSize().testTag("picture-${picture.number}"),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
+    }
 }
 
 @Composable
