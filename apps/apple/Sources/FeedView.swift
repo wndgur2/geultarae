@@ -38,10 +38,20 @@ struct FeedView: View {
       .padding(.vertical, 8)
     }
     .background(Color.paper)
-    .navigationTitle(feed == .home ? "여백" : feed.title)
+    .navigationTitle(feed == .home ? "글타래" : feed.title)
+    #if os(iOS)
+      .navigationBarTitleDisplayMode(feed == .home ? .inline : .automatic)
+    #endif
     .searchable(text: $query, prompt: "제목, 작가, 첫 문장 검색")
     .refreshable { await model.refresh() }
     .toolbar {
+      #if os(iOS)
+        if feed == .home {
+          ToolbarItem(placement: .principal) {
+            Image("Logo").foregroundStyle(Color.ink).accessibilityLabel("글타래")
+          }
+        }
+      #endif
       ToolbarItem(placement: .primaryAction) {
         Button(model.account.name ?? "로그인", systemImage: "person.crop.circle") {
           showsAccount = true
@@ -184,7 +194,7 @@ struct AuthorView: View {
           VStack(alignment: .leading, spacing: 10) {
             Text(
               author.genres.joined(separator: " · ") + " / 출간작 \(author.books.count)권"
-                + (author.fictional ? " / 여백 가상 작가" : "")
+                + (author.fictional ? " / 글타래 가상 작가" : "")
             )
             .font(.subheadline)
             .foregroundStyle(Color.faint)

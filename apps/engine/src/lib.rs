@@ -1,4 +1,4 @@
-//! The part of 여백 shared by the iOS, macOS and Android apps.
+//! The part of 글타래 shared by the iOS, macOS and Android apps.
 //!
 //! It knows the catalog, recommends books, keeps the login, stores opened books
 //! for offline reading and carries reading positions between devices. Each app

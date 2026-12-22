@@ -34,8 +34,8 @@ targets:
     info:
       path: Generated/Info.plist
       properties:
-        CFBundleDisplayName: 여백
-        CFBundleName: 여백
+        CFBundleDisplayName: 글타래
+        CFBundleName: 글타래
         CFBundleDevelopmentRegion: ko
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
