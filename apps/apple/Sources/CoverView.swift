@@ -12,6 +12,7 @@ struct CoverView: View {
       .overlay {
         if let image = picture ?? book.tile.flatMap(Artwork.tile) {
           Image(decorative: image, scale: 1).resizable().scaledToFill()
+            .allowsHitTesting(false)
         } else {
           LinearGradient(
             colors: [

@@ -140,6 +140,7 @@ jobs:
       - name: Show screenshots (temporary)
         if: always()
         run: |
+          log show --last 15m --style compact --predicate 'process == "Yeobaek"' 2>/dev/null | grep -E 'YBTRACE|[Ff]ault|SwiftUI|error' | cut -c1-300 | tail -80 || true
           find apps/apple/build/shots -name '*.png' | while read -r f; do
             sips -s format jpeg -s formatOptions 50 --resampleWidth $([[ $f == *mac* ]] && echo 900 || echo 420) "$f" --out /tmp/s.jpg >/dev/null && echo "SHOT $f" && base64 -b 2000 -i /tmp/s.jpg && echo SHOTEND
           done

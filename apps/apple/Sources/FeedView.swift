@@ -117,6 +117,8 @@ struct BookGrid: View {
               Text(book.title).font(.headline).foregroundStyle(Color.ink)
                 .multilineTextAlignment(.leading)
             }
+            // Pictures are larger than their covers and would reach into neighbours.
+            .contentShape([.interaction, .accessibility], .rect)
           }
           .buttonStyle(.plain)
           .accessibilityLabel("\(book.title), \(book.author), \(status(book))")

@@ -44,6 +44,7 @@ struct ReaderView: View {
     #else
       .navigationTitle(volume?.title ?? "여백")
     #endif
+    .onAppear { NSLog("YBTRACE reader") }
     .task { await open(start.book) }
     .task {
       await BookFont.load()

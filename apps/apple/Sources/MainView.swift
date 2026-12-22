@@ -75,6 +75,7 @@ struct MainView: View {
   private func open(_ book: String, _ list: [String]) {
     let reading = Reading(id: .init(book: book, list: list))
     #if os(macOS)
+      NSLog("YBTRACE open")
       openWindow(id: "reader", value: reading.id)
     #else
       self.reading = reading
