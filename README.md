@@ -43,7 +43,7 @@ Rust 엔진을 공유하는 네이티브 앱은 [apps](apps/README.md)에 있습
 
 ## 디자인 시스템
 
-이끼 0.1.0의 로컬 저장소 커밋 1c53fa97ef6fe0e24d5263c5f921b04847c1c1d8에서 dist/ds.min.css와 dist/ds.js를 public/ikki에 그대로 복사했습니다. 색상, 서체, 간격, 버튼, 입력, 다이얼로그, 토스트와 테마 기능을 사용합니다. 피드는 public/feed.js 및 public/feed.css, 쇼츠는 public/shorts.js 및 public/shorts.css(대목 선택은 public/passages.js), 출판과 리더는 public/app.js 및 public/style.css에 있습니다.
+이끼 0.1.0의 로컬 저장소 커밋 8b13a5bdd0aa57ee878661ee0a5b94b519736d76에서 dist/ds.min.css와 dist/ds.js를 public/ikki에 그대로 복사했습니다. 색상, 서체, 간격, 버튼, 입력, 다이얼로그, 토스트와 테마 기능을 사용합니다. 피드는 public/feed.js 및 public/feed.css, 쇼츠는 public/shorts.js 및 public/shorts.css(대목 선택은 public/passages.js), 출판과 리더는 public/app.js 및 public/style.css에 있습니다.
 
 ## 자동 병합과 운영 배포
 
