@@ -30,6 +30,10 @@ final class PublishingTests: AppTests {
     capture("publish-ready")
     press(reveal("submit"))
     wait(for: [expectation { !self.element("manuscript").exists }], timeout: 20)
+    let seen = app.buttons["확인"].firstMatch
+    XCTAssertTrue(seen.waitForExistence(timeout: 20), app.debugDescription)
+    press(seen)
+    wait(for: [expectation { !seen.exists }], timeout: 10)
 
     press(app.buttons["account"].firstMatch)
     let own = ownBook(containing: "원고")
