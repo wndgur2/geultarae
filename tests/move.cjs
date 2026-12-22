@@ -7,7 +7,7 @@ const { chromium } = require("playwright-core"),
     executablePath: process.env.CHROME_PATH,
   });
   const from = "https://yeobaek.sam-lee.cloud",
-    to = "https://geultarae.com",
+    to = "https://geultarae.sam-lee.cloud",
     context = await browser.newContext(),
     requests = [];
   await context.route(/^https:/, async (r) => {

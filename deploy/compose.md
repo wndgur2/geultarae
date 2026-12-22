@@ -1,6 +1,6 @@
 # 글타래 ARM64 서버 운영
 
-[글타래](https://geultarae.com)은 기존 Caddy가 HTTPS를 처리하고 Docker Compose가 글타래 컨테이너 하나를 관리합니다. 기존 systemd 설치 방법과 함께 적용하지 마세요. 본문과 계정은 서버의 SQLite에만 저장합니다.
+[글타래](https://geultarae.sam-lee.cloud)은 기존 Caddy가 HTTPS를 처리하고 Docker Compose가 글타래 컨테이너 하나를 관리합니다. 기존 systemd 설치 방법과 함께 적용하지 마세요. 본문과 계정은 서버의 SQLite에만 저장합니다.
 
 ## 최초 설치
 
@@ -29,7 +29,7 @@ docker compose exec -T app sh ./backup.sh
 ```sh
 git fetch origin
 bash deploy/ship.sh origin/main
-curl -fsS https://geultarae.com/api/health
+curl -fsS https://geultarae.sam-lee.cloud/api/health
 ```
 
 배포 스크립트는 새 이미지 빌드와 백업에 성공한 뒤 앱만 교체합니다. 기동에 실패하면 직전 이미지를 다시 실행합니다. DB 형식이 호환되지 않는 변경은 별도 이관이 필요합니다. Compose 설정이 바뀌면 서버 사본을 먼저 검토하고 반영하세요. Caddy와 cron은 자동 덮어쓰지 않습니다.

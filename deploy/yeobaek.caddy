@@ -1,6 +1,6 @@
 # The old address stays: installed apps call its API, and public/move.js
 # sends web readers to the new one with their saved books.
-geultarae.com, yeobaek.sam-lee.cloud {
+geultarae.sam-lee.cloud, yeobaek.sam-lee.cloud {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -17,8 +17,4 @@ geultarae.com, yeobaek.sam-lee.cloud {
 			response_header_timeout 45s
 		}
 	}
-}
-
-www.geultarae.com {
-	redir https://geultarae.com{uri} permanent
 }
