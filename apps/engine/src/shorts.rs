@@ -43,7 +43,8 @@ fn readable(line: &str) -> bool {
 }
 
 /// Passages of a part, each with the index of its first paragraph. Extracted PDF
-/// lines can break inside a sentence, so one may only start after a finished one.
+/// lines can break inside a sentence, so one may only start after a finished one,
+/// also when a picture stands between them.
 pub fn passages(text: &str) -> Vec<(u32, String)> {
     let lines: Vec<_> = text
         .split('\n')
@@ -55,7 +56,10 @@ pub fn passages(text: &str) -> Vec<(u32, String)> {
     while start < lines.len() {
         let first = start;
         start += 1;
-        let before = first.checked_sub(1).map_or("", |i| lines[i]);
+        let before = lines[..first]
+            .iter()
+            .rfind(|line| !line.starts_with(MARK))
+            .map_or("", |line| *line);
         if !readable(lines[first]) || (!before.is_empty() && !ended(before)) {
             continue;
         }

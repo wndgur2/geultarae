@@ -31,6 +31,14 @@ assert.deepEqual(
   pictured.map((p) => [p.at, p.text]),
   [[3, sentence + sentence]],
 );
+// A picture's description doesn't end a sentence, nor leave one unfinished.
+const after = (line) =>
+  passagesOf([line, "\ufffc0 30 20 등대", sentence + sentence].join("\n"));
+assert.deepEqual(
+  after(sentence).map((p) => p.at),
+  [2],
+);
+assert.deepEqual(after("다음 쪽으로 이어지는"), []);
 assert.deepEqual(passagesOf("마침표 없는 글 ".repeat(100)), []);
 const long = passagesOf(sentence.concat(" ").repeat(50))[0];
 assert.ok(long.text.length <= 180 && long.text.endsWith("."));
