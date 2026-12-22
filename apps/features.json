@@ -19,6 +19,14 @@
     "apple": ".profile(",
     "android": ".profile("
   },
+  "app.js api view": {
+    "apple": ".open(",
+    "android": ".open("
+  },
+  "app.js api views": {
+    "apple": ".refresh(",
+    "android": ".refresh("
+  },
   "app.js api import": {
     "apple": ".importManuscript(",
     "android": ".importManuscript("
