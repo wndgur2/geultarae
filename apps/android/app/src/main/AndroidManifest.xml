@@ -5,7 +5,7 @@
         android:name=".YeobaekApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="여백"
+        android:label="글타래"
         android:theme="@style/App">
         <activity
             android:name=".MainActivity"

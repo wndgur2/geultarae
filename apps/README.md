@@ -1,4 +1,4 @@
-# 여백 앱
+# 글타래 앱
 
 iOS, Mac, Android 앱입니다. 세 앱은 Rust 엔진 하나를 공유하고 화면만 각 플랫폼의 방식으로 그립니다.
 
@@ -46,4 +46,4 @@ cd apps && cargo test
 
 - 원고 올리기, 출판물 관리와 운영 화면은 웹에서만 할 수 있습니다.
 - 웹 링크를 누르면 앱이 아니라 브라우저가 열립니다.
-- 스토어 배포에는 Apple Developer 계정과 Google Play 서명 키가 필요합니다. 앱 식별자는 `cloud.samlee.yeobaek`이며 스토어에 올린 뒤에는 바꿀 수 없습니다.
+- 스토어 배포에는 Apple Developer 계정과 Google Play 서명 키가 필요합니다. 앱 식별자는 예전 이름을 딴 `cloud.samlee.yeobaek`이며 스토어에 올린 뒤에는 바꿀 수 없습니다.

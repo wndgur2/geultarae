@@ -64,6 +64,7 @@ jobs:
         working-directory: apps/android
         run: |
           ./gradlew --console=plain assembleDebug assembleDebugAndroidTest
+          ./gradlew --stop # leaves its memory to the emulator
       - name: Make room for the emulator's disk
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
@@ -83,7 +84,7 @@ jobs:
           profile: pixel_7
           working-directory: apps/android
           emulator-boot-timeout: 300
-          ram-size: 4096M
+          ram-size: 3072M
           script: ./test-in-emulator.sh
       - name: Show test results
         if: failure()

@@ -9,7 +9,8 @@ for _ in 1 2; do
   # A new emulator may restart its services shortly after it says it is ready.
   timeout 120 bash -c 'until adb shell pm path android && sleep 10 && adb shell pm path android; do sleep 3; done' >/dev/null
   rm -rf "$results"
-  ./gradlew --console=plain connectedDebugAndroidTest
+  # Everything is built by now, so a small heap is enough beside the emulator.
+  ./gradlew --console=plain -Dorg.gradle.jvmargs=-Xmx1g connectedDebugAndroidTest
   status=$?
   if grep -rqs '<testcase' "$results"; then
     ((status == 0)) || adb logcat -d -b crash
