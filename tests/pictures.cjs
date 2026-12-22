@@ -68,7 +68,8 @@ async function publish(draft, title) {
     let id = await publish(draft, "그림 PDF");
     const text = await (await data(id, "0.txt")).text();
     const next = await (await data(id, "1.txt")).text();
-    assert.match(text, /^ONE[^\ufffc]*\ufffc0 \d+ \d+\nTWO[^\ufffc]*$/);
+    // Poppler may move a word in another font to a line of its own.
+    assert.match(text, /^ONE[^\ufffc]*\ufffc0 \d+ \d+\n[^\ufffc]*TWO[^\ufffc]*$/);
     assert.match(next, /^THREE\n\ufffc1 \d+ \d+\nFOUR\n$/);
     const [, w, h] = text.match(/\ufffc0 (\d+) (\d+)/);
     assert.ok(Math.abs(w / h - 1.5) < 0.02, `${w} × ${h}`);
