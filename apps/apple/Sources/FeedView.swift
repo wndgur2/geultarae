@@ -1,0 +1,214 @@
+import SwiftUI
+
+struct FeedView: View {
+  let feed: Feed
+  @Environment(Model.self) private var model
+  @State private var books: [Book]?
+  @State private var genre: String?
+  @State private var query = ""
+  @State private var showsAccount = false
+
+  private struct Request: Equatable {
+    var version: Int
+    var genre: String?
+    var query: String
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        if model.offline {
+          Label("오프라인이에요. 열어 본 책은 계속 읽을 수 있어요.", systemImage: "wifi.slash")
+            .font(.footnote)
+            .foregroundStyle(Color.faint)
+            .padding(.horizontal)
+        }
+        genres
+        if feed == .following { followed }
+        if let books {
+          if books.isEmpty {
+            ContentUnavailableView(
+              query.isEmpty && genre == nil ? feed.emptyText : "이 조건에 맞는 글이 없어요.",
+              systemImage: feed.symbol)
+          } else {
+            BookGrid(books: books, removesReading: feed == .history)
+          }
+        }
+      }
+      .padding(.vertical, 8)
+    }
+    .background(Color.paper)
+    .navigationTitle(feed == .home ? "여백" : feed.title)
+    .searchable(text: $query, prompt: "제목, 작가, 첫 문장 검색")
+    .refreshable { await model.refresh() }
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button(model.account.name ?? "로그인", systemImage: "person.crop.circle") {
+          showsAccount = true
+        }
+        .accessibilityIdentifier("account")
+      }
+    }
+    .sheet(isPresented: $showsAccount) { AccountView() }
+    .task(id: Request(version: model.version, genre: genre, query: query)) {
+      let (feed, genre, query) = (feed, genre, query)
+      let found = try? await model.work { $0.feed(feed: feed, genre: genre, query: query) }
+      if !Task.isCancelled { books = found }
+    }
+  }
+
+  private var genres: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 8) {
+        chip("전체", nil)
+        ForEach(model.engine.genres(), id: \.self) { chip($0, $0) }
+      }
+      .padding(.horizontal)
+    }
+    .scrollIndicators(.hidden)
+  }
+
+  private func chip(_ title: String, _ value: String?) -> some View {
+    Button(title) { genre = value }
+      .buttonStyle(.plain)
+      .font(.subheadline.weight(.medium))
+      .foregroundStyle(genre == value ? Color.onBrand : Color.ink)
+      .padding(.horizontal, 14)
+      .frame(minHeight: 36)
+      .background(genre == value ? Color.brand : Color.chip, in: .capsule)
+      .accessibilityAddTraits(genre == value ? .isSelected : [])
+  }
+
+  @ViewBuilder private var followed: some View {
+    // Reading the version makes this follow changes.
+    let authors = model.version >= 0 ? model.engine.followed() : []
+    if !authors.isEmpty {
+      ScrollView(.horizontal) {
+        HStack(spacing: 16) {
+          ForEach(authors, id: \.id) { author in
+            NavigationLink(author.name, value: AuthorLink(id: author.id))
+          }
+        }
+        .padding(.horizontal)
+      }
+      .scrollIndicators(.hidden)
+    }
+  }
+}
+
+struct BookGrid: View {
+  let books: [Book]
+  var removesReading = false
+  @Environment(Model.self) private var model
+  @Environment(\.openBook) private var openBook
+
+  var body: some View {
+    LazyVGrid(
+      columns: [GridItem(.adaptive(minimum: 150, maximum: 230), spacing: 18, alignment: .top)],
+      spacing: 26
+    ) {
+      ForEach(books, id: \.id) { book in
+        VStack(alignment: .leading, spacing: 5) {
+          Button {
+            openBook(book.id, from: books)
+          } label: {
+            VStack(alignment: .leading, spacing: 10) {
+              CoverView(book: book)
+              Text(book.title).font(.headline).foregroundStyle(Color.ink)
+                .multilineTextAlignment(.leading)
+            }
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("\(book.title), \(book.author), \(status(book))")
+          .accessibilityIdentifier("book-\(book.id)")
+          HStack(spacing: 6) {
+            NavigationLink(book.author, value: AuthorLink(id: book.authorId))
+              .buttonStyle(.plain)
+              .foregroundStyle(Color.ink)
+            Text(status(book))
+            Spacer(minLength: 0)
+            Button(
+              book.saved ? "저장 취소" : "나중에 읽기",
+              systemImage: book.saved ? "bookmark.fill" : "bookmark"
+            ) {
+              model.toggleSaved(book)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.brand)
+            .frame(minWidth: 32, minHeight: 32)
+          }
+          .font(.footnote)
+          .foregroundStyle(Color.faint)
+          .lineLimit(1)
+          if let reason = book.reason {
+            Text(reason).font(.caption).foregroundStyle(Color.brand)
+          }
+        }
+        .contextMenu {
+          ShareLink("공유", item: model.link(book.id))
+          if removesReading {
+            Button("기록 삭제", systemImage: "trash", role: .destructive) {
+              model.engine.forgetReading(id: book.id)
+              model.changed()
+            }
+          }
+        }
+      }
+    }
+    .padding(.horizontal)
+  }
+
+  private func status(_ book: Book) -> String {
+    if book.finished { return "완독" }
+    return book.progress == nil ? "\(book.minutes)분" : "이어 읽기"
+  }
+}
+
+extension Model {
+  func link(_ book: String) -> URL { URL(string: engine.bookLink(id: book))! }
+}
+
+struct AuthorView: View {
+  let id: String
+  @Environment(Model.self) private var model
+  @State private var introduction = ""
+
+  var body: some View {
+    let author = model.version >= 0 ? model.engine.author(id: id) : nil
+    ScrollView {
+      if let author {
+        VStack(alignment: .leading, spacing: 14) {
+          VStack(alignment: .leading, spacing: 10) {
+            Text(
+              author.genres.joined(separator: " · ") + " / 출간작 \(author.books.count)권"
+                + (author.fictional ? " / 여백 가상 작가" : "")
+            )
+            .font(.subheadline)
+            .foregroundStyle(Color.faint)
+            Text(introduction)
+            Button(author.following ? "구독 중" : "구독") {
+              Task { await model.follow(author) }
+            }
+            .buttonStyle(.bordered)
+            .tint(.brand)
+          }
+          .padding(.horizontal)
+          BookGrid(books: author.books)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical)
+      } else {
+        ContentUnavailableView("공개된 작품이 없는 작가입니다.", systemImage: "person")
+      }
+    }
+    .background(Color.paper)
+    .navigationTitle(author?.name ?? "작가")
+    .toolbar {
+      ShareLink(item: URL(string: model.engine.authorLink(id: id))!)
+    }
+    .task {
+      introduction = (try? await model.work { [id] in try $0.introduction(author: id) }) ?? ""
+    }
+  }
+}

@@ -1,0 +1,81 @@
+package cloud.samlee.yeobaek
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/** Reads a built-in book without a connection. */
+@OptIn(ExperimentalTestApi::class)
+class ReadingTest {
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun readsAndResumes() {
+        screen.waitUntilAtLeastOneExists(hasTestTag("book-s0"), 30_000)
+        capture("feed")
+        screen.onNodeWithTag("book-s0").performClick()
+        screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
+        assertTrue(description("page").contains("소리가 돌아오는 곳"))
+        capture("reader")
+        val first = description("page")
+        screen.onNodeWithTag("next").performClick()
+        screen.waitUntil(10_000) { description("page") != first }
+        val second = description("page")
+
+        screen.onNodeWithContentDescription("목록으로 돌아가기").performClick()
+        screen.waitUntil(10_000) {
+            screen.onAllNodes(hasTestTag("book-s0")).fetchSemanticsNodes().isNotEmpty() &&
+                description("book-s0").contains("이어 읽기")
+        }
+        screen.onNodeWithTag("book-s0").performClick()
+        screen.waitUntilAtLeastOneExists(hasTestTag("page"), 20_000)
+        assertEquals(second, description("page"))
+    }
+
+    @Test
+    fun accountFormNeedsInput() {
+        screen.onNodeWithTag("account").performClick()
+        screen.onNodeWithTag("name").assertIsDisplayed()
+        screen.onNodeWithTag("submit").assertIsNotEnabled()
+        capture("account")
+    }
+
+    private fun description(tag: String): String =
+        screen.onNodeWithTag(tag).fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+
+    private fun capture(name: String) {
+        screen.waitForIdle()
+        // Gradle copies this folder to the computer after the tests.
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        val image = screen.onNode(isRoot()).captureToImage().asAndroidBitmap()
+        File(folder, "$name.png").outputStream().use {
+            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun disconnect() {
+            YeobaekApp.siteForTests = "http://127.0.0.1:9"
+        }
+    }
+}
