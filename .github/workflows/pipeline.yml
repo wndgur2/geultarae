@@ -131,4 +131,4 @@ jobs:
           printf '%s' "$GH_TOKEN" | ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$key.hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15 \
             "$USERNAME@$HOST" "$GITHUB_SHA $DIGEST"
-          curl -fsS --max-time 12 --retry 5 --retry-delay 3 --retry-all-errors https://yeobaek.sam-lee.cloud/api/health | grep -q '"ok":true'
+          curl -fsS --max-time 12 --retry 5 --retry-delay 3 --retry-all-errors https://geultarae.com/api/health | grep -q '"ok":true'
