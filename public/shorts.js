@@ -178,6 +178,7 @@ export function createShorts(box, deps) {
     if (!height) return;
     current = aim ?? current;
     box.scrollTop = current * height;
+    moved();
   }).observe(box);
   return {
     go,
