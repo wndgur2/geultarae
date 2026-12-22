@@ -9,12 +9,17 @@ export const pictureOf = (line) => {
   const [n, width, height, ...alt] = line.slice(1).split(" ");
   return { n: +n, width: +width, height: +height, alt: alt.join(" ") };
 };
+// Older books also hold lines of invisible characters, which some fonts draw.
+export const isBlank = (line) =>
+  /^(?:[ \u115f\u1160\u2060\u2800\u3164\ufeff\uffa0]|[\u200b-\u200d])*$/.test(
+    line,
+  );
 const readable = /^["'“‘「『(]?[\p{L}\p{N}]/u;
 
 // Extracted PDF lines can break inside a sentence, so a passage may only start
 // after a finished one, also when a picture stands between them. `at` counts the paragraphs as the reader renders them.
 export function passagesOf(text) {
-  const lines = text.split("\n").filter(Boolean);
+  const lines = text.split("\n").filter((line) => !isBlank(line));
   const found = [];
   for (let i = 0; i < lines.length; i++) {
     let last = i - 1;

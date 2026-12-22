@@ -21,11 +21,21 @@ assert.ok(
     wrapped.split("\n").filter(Boolean)[p.at].startsWith(p.text.slice(0, 10)),
   ),
 );
+// Neither blank lines nor the invisible characters in their place are paragraphs.
+assert.deepEqual(
+  passagesOf(
+    ["짧다.", "\u3164", "", "\u200b", sentence + sentence].join("\n"),
+  ).map((p) => [p.at, p.text]),
+  [[0, "짧다.\n" + sentence + sentence]],
+);
 // A picture is counted as a paragraph but never quoted.
 const pictured = passagesOf(
-  ["\ufffc0 30 20 등대.", sentence, "\ufffc1 30 20 바다.", sentence + sentence].join(
-    "\n",
-  ),
+  [
+    "\ufffc0 30 20 등대.",
+    sentence,
+    "\ufffc1 30 20 바다.",
+    sentence + sentence,
+  ].join("\n"),
 );
 assert.deepEqual(
   pictured.map((p) => [p.at, p.text]),

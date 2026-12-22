@@ -9,7 +9,8 @@ final class PublishingTests: AppTests {
   override var environment: [String: String] {
     [
       "YB_SITE": "http://127.0.0.1:4173",
-      "YB_MANUSCRIPT": "# 하나\n첫 문장입니다.\n![등대](\(Self.picture))\n# 둘\n끝.",
+      "YB_MANUSCRIPT": "# 하나\n첫 문장입니다.\n![등대](\(Self.picture))\n"
+        + "첫 연의 첫 줄\n첫 연의 끝줄\n\n둘째 연의 첫 줄\n둘째 연의 끝줄\n# 둘\n끝.",
     ]
   }
 

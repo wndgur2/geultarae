@@ -1,5 +1,5 @@
 import { buildIndex, rank, homeFeed } from "./recommend.js";
-import { pictureOf, shuffle } from "./passages.js";
+import { isBlank, pictureOf, shuffle } from "./passages.js";
 import { createShorts } from "./shorts.js";
 import { feedItem, view, pages as headings, intro } from "./feed.js";
 import { originals } from "./originals.js";
@@ -764,8 +764,15 @@ async function loadPart(n, f = 0, paragraph) {
     if (n === 0 && b.description)
       article.append(el("p", b.description, "intro"));
     if (start === n) article.append(el("h2", name));
+    let gap = false;
     for (const l of txt.split("\n")) {
-      if (!l) continue;
+      if (isBlank(l)) {
+        gap = true;
+        continue;
+      }
+      if (gap)
+        article.querySelector("p:not(.intro):last-child")?.classList.add("gap");
+      gap = false;
       const picture = pictureOf(l);
       article.append(picture ? figure(b, picture) : el("p", l));
     }

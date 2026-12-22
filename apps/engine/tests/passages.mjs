@@ -13,7 +13,15 @@ const ends = [".", "?", "…", '!"', "다.’", "」", ")", ",", ""];
 const texts = Array.from({ length: 400 }, () =>
   Array.from({ length: Math.floor(random() * 14) }, () =>
     random() < 0.1
-      ? pick(["", " ", "  * * *", "\ufffc0 30 20 등대.", "\ufffc1 30 20"])
+      ? pick([
+          "",
+          " ",
+          "\u3164",
+          "\u200b",
+          "  * * *",
+          "\ufffc0 30 20 등대.",
+          "\ufffc1 30 20",
+        ])
       : pick(["", "", " "]) +
         Array.from(
           { length: 1 + Math.floor(random() * 45) },

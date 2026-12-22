@@ -1,5 +1,9 @@
 //! Picks passages for the shorts feed, as `public/passages.js` does on the web.
-use crate::{catalog, pictures::MARK, Book, Engine, EngineError, Listing, Result};
+use crate::{
+    catalog,
+    pictures::{is_blank, MARK},
+    Book, Engine, EngineError, Listing, Result,
+};
 use std::{
     collections::VecDeque,
     hash::{BuildHasher, RandomState},
@@ -48,7 +52,7 @@ fn readable(line: &str) -> bool {
 pub fn passages(text: &str) -> Vec<(u32, String)> {
     let lines: Vec<_> = text
         .split('\n')
-        .filter(|line| !line.is_empty())
+        .filter(|line| !is_blank(line))
         .map(str::trim)
         .collect();
     let mut found = vec![];

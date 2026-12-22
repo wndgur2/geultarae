@@ -9,6 +9,8 @@ pub(crate) const MARK: char = '\u{fffc}';
 pub enum Paragraph {
     Words {
         text: String,
+        /// Whether a blank line follows, as between the stanzas of a poem.
+        gap: bool,
     },
     /// `Engine::picture` has the picture itself. Its size is in pixels.
     Picture {
@@ -31,7 +33,38 @@ pub(crate) fn paragraph(line: &str) -> Paragraph {
             description: words.next().unwrap_or_default().into(),
         })
     };
-    picture().unwrap_or_else(|| Paragraph::Words { text: line.into() })
+    picture().unwrap_or_else(|| Paragraph::Words {
+        text: line.into(),
+        gap: false,
+    })
+}
+
+/// Older books also hold lines of invisible characters, which some fonts draw.
+pub(crate) fn is_blank(line: &str) -> bool {
+    line.chars().all(|c| {
+        matches!(
+            c,
+            ' ' | '\u{115f}' | '\u{1160}' | '\u{200b}'
+                ..='\u{200d}' | '\u{2060}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+        )
+    })
+}
+
+pub(crate) fn paragraphs(text: &str) -> Vec<Paragraph> {
+    let mut found = vec![];
+    let mut blank = false;
+    for line in text.lines() {
+        if is_blank(line) {
+            blank = true;
+            continue;
+        }
+        if let (true, Some(Paragraph::Words { gap, .. })) = (blank, found.last_mut()) {
+            *gap = true;
+        }
+        blank = false;
+        found.push(paragraph(line));
+    }
+    found
 }
 
 #[uniffi::export]

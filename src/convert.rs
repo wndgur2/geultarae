@@ -258,7 +258,12 @@ pub fn convert(kind: &str, b: Vec<u8>) -> Result<(String, Album)> {
     let utf8 = |b| String::from_utf8(b).map_err(|_| Failure::from("UTF-8로 저장해 주세요"));
     let text = match kind {
         "docx" => docx(b, &mut album)?,
-        "pdf" => pdf::read(b, &mut album)?,
+        // Its blank lines come from the layout of pages, not from the author.
+        "pdf" => pdf::read(b, &mut album)?
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .flat_map(|line| [line, "\n"])
+            .collect(),
         "md" => markdown(&utf8(b)?, &mut album),
         "txt" => pictures::clean(&utf8(b)?),
         _ => return Err("지원하지 않는 형식입니다".into()),
@@ -271,21 +276,68 @@ pub fn split(s: &str) -> Result<Vec<V>> {
         .map(|(title, body)| json!([title.unwrap_or("본문"), body]))
         .collect())
 }
+/// Characters that authors put on a line of its own to keep it blank. Some
+/// fonts draw them.
+fn is_filler(c: char) -> bool {
+    matches!(
+        c,
+        '\u{115f}' | '\u{1160}' | '\u{200b}'
+            ..='\u{200d}' | '\u{2060}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+    )
+}
+/// The text of a chapter, with a blank line where the author sets lines apart,
+/// as between the stanzas of a poem. In most prose a blank line stands between
+/// all paragraphs and means nothing more than the end of one, so it goes.
+fn body(lines: &[&str]) -> String {
+    // The longest line of a poem, in characters.
+    const VERSE: usize = 40;
+    let words = |line: &str| !line.is_empty() && !pictures::is_line(line);
+    // Each line with whether a blank line, or one of fillers, comes before it.
+    let mut kept: Vec<(&str, bool, bool)> = vec![];
+    let (mut blank, mut filler) = (false, false);
+    for line in lines {
+        if line.is_empty() {
+            blank = true;
+        } else if line.chars().all(|c| is_filler(c) || c.is_whitespace()) {
+            filler = true;
+        } else {
+            // Pictures and the start of a chapter have space of their own.
+            let between = words(line) && kept.last().is_some_and(|(last, ..)| words(last));
+            kept.push((line, blank && between, filler && between));
+            (blank, filler) = (false, false);
+        }
+    }
+    let blanks = kept.iter().filter(|(_, blank, _)| *blank).count();
+    let joined = kept
+        .windows(2)
+        .filter(|pair| words(pair[0].0) && words(pair[1].0) && !pair[1].1 && !pair[1].2)
+        .count();
+    let verse = || {
+        kept.iter()
+            .all(|(line, ..)| !words(line) || line.chars().count() <= VERSE)
+    };
+    let meant = joined >= blanks || joined > 0 && verse();
+    let mut out = String::new();
+    for (line, blank, filler) in kept {
+        if filler || blank && meant {
+            out.push('\n');
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
 /// Text before the first heading has no title.
 pub fn chapters(s: &str) -> Result<Vec<(Option<&str>, String)>> {
     let heading=regex::Regex::new(r"^(?:#{1,6}\s+|(?:제\s*)?\d+\s*[장부화](?:\s|[.:]|$)|(?i:chapter)\s+\d+|프롤로그$|에필로그$)").unwrap();
     let mut sections = vec![];
     let mut title = None;
-    let mut buf = String::new();
-    for l in s
-        .trim_start_matches('\u{feff}')
-        .lines()
-        .map(str::trim)
-        .filter(|x| !x.is_empty())
-    {
+    let mut lines = vec![];
+    for l in s.trim_start_matches('\u{feff}').lines().map(str::trim) {
         if l.len() < 300 && heading.is_match(l) {
-            if !buf.is_empty() {
-                sections.push((title, std::mem::take(&mut buf)));
+            let text = body(&std::mem::take(&mut lines));
+            if !text.is_empty() {
+                sections.push((title, text));
                 if sections.len() > 3000 {
                     return Err("목차가 너무 많습니다".into());
                 }
@@ -293,11 +345,11 @@ pub fn chapters(s: &str) -> Result<Vec<(Option<&str>, String)>> {
             title = Some(l.trim_start_matches('#').trim());
             continue;
         }
-        buf.push_str(l);
-        buf.push('\n');
+        lines.push(l);
     }
-    if !buf.is_empty() {
-        sections.push((title, buf))
+    let text = body(&lines);
+    if !text.is_empty() {
+        sections.push((title, text))
     }
     if !sections
         .iter()
@@ -332,6 +384,54 @@ mod tests {
     #[test]
     fn plain() {
         assert_eq!(split("가\n나").unwrap(), vec![json!(["본문", "가\n나\n"])])
+    }
+    fn only(text: &str) -> String {
+        chapters(text).unwrap().remove(0).1
+    }
+    #[test]
+    fn stanzas_stay_apart() {
+        let poem = "# 비고\n\n칸이 좁다.\n손가락 하나면 찬다.\n\n\n꺼내서\n읽었다.\n \n끝\n\n";
+        assert_eq!(
+            only(poem),
+            "칸이 좁다.\n손가락 하나면 찬다.\n\n꺼내서\n읽었다.\n\n끝\n"
+        );
+        // Mostly stanzas of one line.
+        let poem = "하나\n\n둘\n\n셋\n넷\n\n다섯\n";
+        assert_eq!(only(poem), poem);
+        // A scene ends in prose that is written without blank lines.
+        let long = "그는 오래된 창가에 앉아 바다를 보았다. ".repeat(4);
+        let long = long.trim();
+        let scenes = format!("{long}\n{long}\n{long}\n\n{long}\n{long}\n");
+        assert_eq!(only(&scenes), scenes);
+    }
+    #[test]
+    fn paragraphs_of_prose_get_no_blank_lines() {
+        let long = "그는 오래된 창가에 앉아 바다를 보았다. ".repeat(4);
+        let long = long.trim();
+        assert_eq!(
+            only("짧은 문단\n\n또 하나\n\n끝"),
+            "짧은 문단\n또 하나\n끝\n"
+        );
+        // Also with a list between them.
+        let prose = format!("{long}\n\n{long}\n\n- 하나\n- 둘\n\n{long}\n\n{long}");
+        assert_eq!(
+            only(&prose),
+            format!("{long}\n{long}\n- 하나\n- 둘\n{long}\n{long}\n")
+        );
+    }
+    #[test]
+    fn fillers_are_blank_lines() {
+        assert_eq!(
+            only("하나\n\n\u{3164}\n\n둘\n\u{200b}\n셋\n\u{3164}"),
+            "하나\n\n둘\n\n셋\n"
+        );
+        assert!(split("\u{3164}\n").is_err());
+    }
+    #[test]
+    fn docx_stanzas() {
+        let line = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let b = document(&[line("하나"), line("둘"), "<w:p></w:p>".into(), line("셋")].concat());
+        assert_eq!(only(&convert("docx", b).unwrap().0), "하나\n둘\n\n셋\n");
     }
 
     fn picture(width: u32, height: u32) -> Vec<u8> {

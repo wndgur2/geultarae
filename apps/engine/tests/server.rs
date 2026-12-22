@@ -119,7 +119,7 @@ fn publish(server: &Server, name: &str) -> String {
 /// The paragraphs of a part. Pictures are empty.
 fn words(part: &Part) -> Vec<String> {
     let text = |paragraph: &Paragraph| match paragraph {
-        Paragraph::Words { text } => text.clone(),
+        Paragraph::Words { text, .. } => text.clone(),
         Paragraph::Picture { .. } => String::new(),
     };
     part.paragraphs.iter().map(text).collect()
@@ -390,6 +390,36 @@ fn authors_publish_and_manage_their_books() {
     assert!(phone.book(id.clone()).is_none());
     assert!(phone.desk().unwrap().books.is_empty());
     assert!(!server.dir.join(format!("phone/covers/{id}")).exists());
+}
+
+#[test]
+fn stanzas_stay_apart() {
+    let server = Server::new("stanzas");
+    let phone = server.device("phone");
+    phone.sign_up("poet".into(), password(), true).unwrap();
+    let text = "# 비고\n\n하나\n둘\n\n셋\n\u{3164}\n넷\n";
+    let id = phone
+        .import_manuscript("a.txt".into(), text.into())
+        .unwrap()
+        .id;
+    let details = Details {
+        title: "시".into(),
+        author: "봄".into(),
+        genre: "기타".into(),
+        description: String::new(),
+    };
+    phone
+        .publish(id.clone(), details, None, true, true)
+        .unwrap();
+    phone.clone().open(id.clone()).unwrap();
+    let part = phone.part(id, 0).unwrap();
+    let gaps: Vec<_> = part
+        .paragraphs
+        .iter()
+        .map(|paragraph| matches!(paragraph, Paragraph::Words { gap: true, .. }))
+        .collect();
+    assert_eq!(words(&part), ["하나", "둘", "셋", "넷"]);
+    assert_eq!(gaps, [false, true, true, false]);
 }
 
 #[test]
