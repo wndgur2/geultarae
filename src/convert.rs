@@ -98,12 +98,17 @@ pub fn convert(kind: &str, b: Vec<u8>) -> Result<String> {
     };
     String::from_utf8(bytes).map_err(|_| "UTF-8로 저장해 주세요".into())
 }
-/// The title of text that comes before any heading.
-pub const UNTITLED: &str = "본문";
 pub fn split(s: &str) -> Result<Vec<V>> {
+    Ok(chapters(s)?
+        .into_iter()
+        .map(|(title, body)| json!([title.unwrap_or("본문"), body]))
+        .collect())
+}
+/// Text before the first heading has no title.
+pub fn chapters(s: &str) -> Result<Vec<(Option<&str>, String)>> {
     let heading=regex::Regex::new(r"^(?:#{1,6}\s+|(?:제\s*)?\d+\s*[장부화](?:\s|[.:]|$)|(?i:chapter)\s+\d+|프롤로그$|에필로그$)").unwrap();
     let mut sections = vec![];
-    let mut title = UNTITLED;
+    let mut title = None;
     let mut buf = String::new();
     for l in s
         .trim_start_matches('\u{feff}')
@@ -113,20 +118,19 @@ pub fn split(s: &str) -> Result<Vec<V>> {
     {
         if l.len() < 300 && heading.is_match(l) {
             if !buf.is_empty() {
-                sections.push(json!([title, buf]));
+                sections.push((title, std::mem::take(&mut buf)));
                 if sections.len() > 3000 {
                     return Err("목차가 너무 많습니다".into());
                 }
-                buf.clear()
             }
-            title = l.trim_start_matches('#').trim();
+            title = Some(l.trim_start_matches('#').trim());
             continue;
         }
         buf.push_str(l);
         buf.push('\n');
     }
     if !buf.is_empty() {
-        sections.push(json!([title, buf]))
+        sections.push((title, buf))
     }
     if sections.is_empty() {
         return Err("읽을 수 있는 본문이 없습니다. 스캔 PDF는 텍스트로 변환해 주세요.".into());
