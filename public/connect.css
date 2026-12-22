@@ -1,0 +1,51 @@
+main.connect {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.connect h1 {
+  margin: 24px 0 8px;
+  font-size: 28px;
+}
+.connect h2 {
+  margin: 36px 0 8px;
+  font-size: 18px;
+}
+.connect a {
+  color: var(--ds-accent-ink);
+}
+.connect ol,
+.connect ul {
+  margin: 0;
+  padding-left: 22px;
+}
+.connect li {
+  margin: 4px 0;
+}
+.address {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.address code,
+.connect pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 14px;
+  overflow-x: auto;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+}
+.address button {
+  flex-shrink: 0;
+}
+#status {
+  min-height: 1.7em;
+  margin: 6px 0 0;
+  color: var(--ds-ink-2);
+}

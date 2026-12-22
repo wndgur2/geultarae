@@ -3,6 +3,9 @@
 !Cargo.lock
 !src/
 !src/**
+!apps/
+!apps/engine/
+!apps/engine/originals.json
 !vendor/
 !vendor/**
 !public/

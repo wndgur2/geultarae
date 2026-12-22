@@ -23,6 +23,7 @@ start(){
 start
 node tests/burst.mjs
 node tests/api.mjs
+node tests/mcp.mjs
 node tests/browser.cjs
 node tests/shorts.cjs
 kill "$server";wait "$server" || true

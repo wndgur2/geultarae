@@ -1052,6 +1052,7 @@ const panel = $("#panel"),
 function dialog(title, ...nodes) {
   $("#panelTitle").textContent = title;
   content.replaceChildren(...nodes);
+  panel.setAttribute("closedby", "any");
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   content.querySelector("input,textarea,button")?.focus();
@@ -1159,7 +1160,7 @@ function auth(mode = "login", publish = false) {
       if (publish) editor.showModal();
       else note("로그인했어요.");
     };
-    if (result.recovery)
+    if (result.recovery) {
       dialog(
         "복구 코드를 보관하세요",
         el(
@@ -1173,7 +1174,9 @@ function auth(mode = "login", publish = false) {
         }),
         button("보관했어요", done, "primary"),
       );
-    else done();
+      // The code is shown only once, so a stray outside click must not close it.
+      panel.setAttribute("closedby", "closerequest");
+    } else done();
   });
   const name = input(
     "name",

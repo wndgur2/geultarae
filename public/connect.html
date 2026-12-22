@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI에서 글타래 읽기 · 글타래</title>
+  <meta
+    name="description"
+    content="Claude와 ChatGPT에서 글타래의 책을 찾고 읽는 방법을 안내합니다."
+  />
+  <link rel="icon" href="/mark.svg" />
+  <link rel="stylesheet" href="/ikki/ds.min.css" />
+  <link rel="stylesheet" href="/feed.css" />
+  <link rel="stylesheet" href="/connect.css" />
+  <script defer src="/ikki/ds.js"></script>
+  <script type="module" src="/connect.js"></script>
+  <main class="connect">
+    <a href="/">← 글타래</a>
+    <h1>AI에서 글타래 읽기</h1>
+    <p>
+      쓰고 있는 AI에 아래 주소를 연결하면 대화하면서 책을 찾고 읽을 수 있어요.
+      무료이고 로그인도 필요 없어요.
+    </p>
+    <div class="address">
+      <code id="address">/mcp</code>
+      <button class="ds-btn ds-btn--primary" id="copy">주소 복사</button>
+    </div>
+    <p id="status" role="status"></p>
+
+    <h2>Claude</h2>
+    <ol>
+      <li>
+        <a href="https://claude.ai/customize/connectors"
+          >Customize &gt; Connectors</a
+        >를 엽니다.
+      </li>
+      <li>Add custom connector를 누르고 주소를 붙여 넣습니다.</li>
+      <li>인증을 고르는 화면이 나오면 No sign-in을 고르고 Add를 누릅니다.</li>
+    </ol>
+    <p>Team과 Enterprise에서는 조직 관리자가 먼저 추가해야 합니다.</p>
+
+    <h2>ChatGPT</h2>
+    <ol>
+      <li>
+        웹에서 <a href="https://chatgpt.com/plugins">Plugins</a>를 열고 더하기
+        버튼에서 Add custom MCP server를 누릅니다.
+      </li>
+      <li>Server URL에 주소를 넣고 인증은 No authentication을 고릅니다.</li>
+      <li>Create as a plugin을 누른 뒤 만든 플러그인을 설치합니다.</li>
+    </ol>
+
+    <h2>Claude Code</h2>
+    <pre><code id="command">claude mcp add --transport http geultarae /mcp</code></pre>
+
+    <h2>이렇게 물어보세요</h2>
+    <ul>
+      <li>글타래에서 가족 이야기를 다룬 에세이 찾아 줘.</li>
+      <li>《숲의 안쪽》 첫 장을 읽어 줘.</li>
+      <li>여행 책 중에 삼십 분 안에 읽을 만한 걸 골라 줘.</li>
+    </ul>
+
+    <h2>알아 두세요</h2>
+    <ul>
+      <li>
+        글타래에 공개된 책은 모두 AI에서 읽을 수 있어요. 작가가 책을 삭제하면
+        더는 읽을 수 없어요.
+      </li>
+      <li>저장함과 읽은 기록은 AI에 연결되지 않아요.</li>
+    </ul>
+  </main>
+</html>
