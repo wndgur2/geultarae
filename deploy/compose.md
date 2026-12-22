@@ -5,7 +5,7 @@
 ## 최초 설치
 
 - ARM64 Linux 서버에 Docker, Compose, cron, flock을 준비합니다. 호스트에 /opt/yeobaek을 만들고 배포 사용자가 관리하도록 합니다.
-- /opt/yeobaek/.env는 배포 사용자만 읽도록 0600으로 두고 YB_PORT를 8085로 지정합니다. 공개 연락처가 정해지면 YB_CONTACT에 설정합니다.
+- /opt/yeobaek/.env는 배포 사용자만 읽도록 0600으로 두고 YB_PORT를 8085로 지정합니다. 이용약관, 개인정보 처리방침, 권리 침해 신고에 표시되는 운영자 이름과 이메일은 src/main.rs의 contact()에 있습니다. YB_CONTACT를 "이름 · 이메일" 형식으로 설정하면 그 값이 우선합니다.
 - /opt/yeobaek/data는 10001:10001 소유, 권한 0700으로 만듭니다. 새 서버에는 개발용 DB를 복사하지 않습니다.
 - Dockerfile, .dockerignore, Cargo.toml, Cargo.lock, src, public, deploy/backup.sh를 빌드 폴더에 넣습니다. deploy/docker-compose.yml을 /opt/yeobaek에 복사합니다.
 - /opt/yeobaek에서 아래 명령을 실행합니다. release는 빌드 폴더입니다.

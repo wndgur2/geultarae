@@ -156,7 +156,8 @@ const { chromium } = require("playwright-core"),
     await btn("회원가입");
     await fill("#panel input[name=name]", name);
     await fill("[name=password]", password);
-    await p.check("#panel input[type=checkbox]");
+    for (const box of await p.locator("#panel input[type=checkbox]").all())
+      await box.check();
     await btn("회원가입");
     await p.waitForSelector("#panel code");
     const code = await p.innerText("#panel code");
@@ -188,6 +189,7 @@ const { chromium } = require("playwright-core"),
     await fill("[name=author]", name);
     await p.setInputFiles("#photo", "tests/fixtures/cover.webp");
     await p.check("#rights");
+    await p.check("#license");
     await p.waitForTimeout(300);
     await p.screenshot({ path: "work/editor.png" });
     await btn("무료로 출판하기");
@@ -282,6 +284,8 @@ const { chromium } = require("playwright-core"),
     await fill("[name=password]", password + "1");
     await btn("계정과 출판물 영구 삭제");
     await p.waitForSelector("#account[aria-label=로그인]");
+    await p.getByRole("link", { name: "AI에서 읽기", exact: true }).click();
+    await p.waitForSelector("#address:has-text('" + host + "/mcp')");
     assert.deepEqual(errors, []);
     console.log("browser OK");
   } catch (e) {

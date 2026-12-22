@@ -32,6 +32,8 @@ pub fn check(r: &Request, key: &str) -> Result<()> {
         "login" | "recover" | "delete-account" => ("auth", 20, 300),
         "import" | "publish" | "edit" | "profile" => ("press", 45, 600),
         "report" => ("report", 12, 600),
+        // AI services call from a few shared addresses.
+        "mcp" => ("mcp", 1200, 60),
         _ => ("other", 600, 60),
     };
     let ip = if env::var_os("YB_SECURE").is_some() {

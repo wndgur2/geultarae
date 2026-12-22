@@ -21,7 +21,7 @@ trap 'kill "$server" "$proxy" 2>/dev/null || true' EXIT
 sleep 1
 request(){ curl -fsS --cacert "$temp/crt" --resolve localhost:4443:127.0.0.1 "$@"; }
 request "$YB_DOMAIN/api/health" | grep -q true
-request -D "$temp/headers" -c "$temp/cookies" -H 'X-Yeobaek: 1' -d '{"name":"tls_test","password":"only_for_test456"}' "$YB_DOMAIN/api/signup" >/dev/null
+request -D "$temp/headers" -c "$temp/cookies" -H 'X-Yeobaek: 1' -d '{"name":"tls_test","password":"only_for_test456","agreed":true}' "$YB_DOMAIN/api/signup" >/dev/null
 grep -qi 'set-cookie: .*HttpOnly.*Secure' "$temp/headers"
 grep -qi 'strict-transport-security:' "$temp/headers"
 request -b "$temp/cookies" "$YB_DOMAIN/api/me" | grep -q tls_test
