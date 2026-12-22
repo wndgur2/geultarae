@@ -63,14 +63,6 @@
     "apple": ".moderate(",
     "android": ".moderate("
   },
-  "app.js api view": {
-    "apple": ".open(id:",
-    "android": ".open(book)"
-  },
-  "app.js api views": {
-    "apple": ".views",
-    "android": ".views"
-  },
   "app.js api report": {
     "apple": ".report(",
     "android": ".report("
