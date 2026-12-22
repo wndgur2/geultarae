@@ -8,6 +8,7 @@
 //! thread. The others answer from memory.
 mod catalog;
 mod client;
+pub mod press;
 pub mod recommend;
 mod shelf;
 pub mod shorts;
@@ -125,6 +126,8 @@ pub struct Part {
 pub struct Account {
     /// Absent for a guest.
     pub name: Option<String>,
+    /// Whether this is an operator, who handles reports.
+    pub admin: bool,
 }
 
 struct State {
@@ -221,7 +224,7 @@ impl Engine {
 
     pub fn feed(&self, feed: Feed, genre: Option<String>, query: String) -> Vec<Book> {
         let state = &mut *lock(&self.state);
-        let query = query.trim().to_lowercase();
+        let query = query.trim();
         if feed == Feed::Home && genre.is_none() && query.is_empty() {
             let picks = state.picks();
             return recommend::home(&state.books, &ORIGINALS, &picks)
@@ -244,17 +247,7 @@ impl Engine {
                 Feed::History => item(book).is_some_and(|item| item.pos.is_some()),
                 Feed::Library => item(book).is_some_and(|item| item.saved),
             })
-            .filter(|book| genre.as_ref().is_none_or(|genre| *genre == book.genre))
-            .filter(|book| {
-                let intro = book.intro();
-                let text = format!(
-                    "{} {} {}",
-                    book.title,
-                    book.author,
-                    recommend::prefix(&intro, 170)
-                );
-                query.is_empty() || text.to_lowercase().contains(&query)
-            })
+            .filter(|book| book.matches(genre.as_deref(), query))
             .collect();
         match feed {
             Feed::Latest | Feed::Following => {
@@ -300,6 +293,17 @@ impl Engine {
         ids.into_iter().filter_map(|id| self.author(id)).collect()
     }
 
+    /// The author's books, narrowed down like a feed.
+    pub fn works(&self, author: String, genre: Option<String>, query: String) -> Vec<Book> {
+        let state = lock(&self.state);
+        state
+            .all()
+            .filter(|book| book.author_id == author)
+            .filter(|book| book.matches(genre.as_deref(), query.trim()))
+            .map(|book| state.show(book))
+            .collect()
+    }
+
     pub fn author(&self, id: String) -> Option<Author> {
         let state = lock(&self.state);
         let books: Vec<_> = state.all().filter(|book| book.author_id == id).collect();
@@ -318,17 +322,6 @@ impl Engine {
             books: books.iter().map(|book| state.show(book)).collect(),
             id,
         })
-    }
-
-    pub fn introduction(&self, author: String) -> Result<String> {
-        if let Some(book) = ORIGINALS.iter().find(|book| book.author_id == author) {
-            return Ok(book.bio.clone());
-        }
-        if !is_book_id(&author) {
-            return Err(EngineError::Missing);
-        }
-        let profile = self.client.json(&format!("/api/authors/{author}"))?;
-        Ok(profile["bio"].as_str().unwrap_or_default().into())
     }
 
     /// The picture of a book with `has_cover`, as JPEG.
@@ -531,6 +524,7 @@ impl Engine {
         let shelf = &lock(&self.state).shelf;
         Account {
             name: Some(shelf.name.clone()).filter(|name| !name.is_empty()),
+            admin: shelf.admin,
         }
     }
 

@@ -9,7 +9,10 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use yeobaek_engine::{Engine, EngineError, Feed};
+use yeobaek_engine::{
+    press::{Decision, Details},
+    Engine, EngineError, Feed,
+};
 
 /// Accounts exist only on the server that each test starts.
 fn password() -> String {
@@ -287,6 +290,159 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     phone.delete_account(password.clone()).unwrap();
     assert_eq!(phone.account().name, None);
     assert!(phone.log_in("reader".into(), password).is_err());
+}
+
+#[test]
+fn authors_publish_and_manage_their_books() {
+    let server = Server::new("press");
+    let phone = server.device("phone");
+    let file = || {
+        (
+            "한글 원고.MD".to_owned(),
+            "# 하나\n첫 문장.\n# 둘\n끝".as_bytes().to_vec(),
+        )
+    };
+    let guest = phone.import_manuscript(file().0, file().1);
+    assert!(matches!(
+        guest,
+        Err(EngineError::Refused { status: 401, .. })
+    ));
+    phone.sign_up("author".into(), password(), true).unwrap();
+    assert!(!phone.account().admin);
+
+    // macOS hands over the letters of a file name in pieces.
+    let pieces = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af} 원고.md";
+    let draft = phone.import_manuscript(pieces.into(), file().1).unwrap();
+    assert_eq!(draft.title, "한글 원고");
+    let draft = phone.import_manuscript(file().0, file().1).unwrap();
+    assert_eq!(
+        (draft.title.as_str(), draft.chapters.len()),
+        ("한글 원고", 2)
+    );
+    assert_eq!(draft.preview, "첫 문장.\n");
+    let huge = phone.import_manuscript("a.txt".into(), vec![b'a'; 25_000_001]);
+    assert_eq!(
+        huge.unwrap_err().to_string(),
+        "25 MB 이하의 파일을 선택하세요."
+    );
+    let unknown = phone.import_manuscript("a.hwp".into(), b"a".to_vec());
+    assert_eq!(unknown.unwrap_err().to_string(), "지원하지 않는 형식입니다");
+
+    let mut details = Details {
+        title: "내 책".into(),
+        author: "봄".into(),
+        genre: "에세이".into(),
+        description: "소개".into(),
+    };
+    let cover = include_bytes!("cover.jpg").to_vec();
+    let refused = phone.publish(draft.id.clone(), details.clone(), None, true, false);
+    assert!(matches!(
+        refused,
+        Err(EngineError::Refused { status: 400, .. })
+    ));
+    let id = draft.id;
+    phone
+        .publish(id.clone(), details.clone(), Some(cover.clone()), true, true)
+        .unwrap();
+    // It shows at once, without another refresh.
+    assert_eq!(ids(&phone, Feed::Latest)[0], id);
+    assert_eq!(ids(&phone, Feed::Library), std::slice::from_ref(&id));
+    assert!(phone.cover(id.clone()).unwrap().starts_with(&[0xff, 0xd8]));
+
+    details.title = "고친 책".into();
+    phone.edit_book(id.clone(), details.clone(), None).unwrap();
+    let book = phone.book(id.clone()).unwrap();
+    assert_eq!((book.title.as_str(), book.has_cover), ("고친 책", true));
+    let mine = phone.desk().unwrap().books;
+    assert_eq!((mine.len(), &mine[0].details), (1, &details));
+    assert!(mine[0].visible && mine[0].has_cover);
+
+    let author = book.author_id;
+    assert!(phone.profile(author.clone()).unwrap().mine);
+    phone
+        .set_introduction(author.clone(), "봄에 씁니다.".into())
+        .unwrap();
+    let reader = server.device("reader");
+    let profile = reader.profile(author.clone()).unwrap();
+    assert_eq!(
+        (profile.introduction.as_str(), profile.mine),
+        ("봄에 씁니다.", false)
+    );
+    assert!(!reader.profile("s0".into()).unwrap().introduction.is_empty());
+    let found = |genre: Option<&str>, query: &str| {
+        let genre = genre.map(String::from);
+        phone.works(author.clone(), genre, query.into()).len()
+    };
+    assert_eq!((found(None, ""), found(Some("에세이"), " 고친 ")), (1, 1));
+    assert_eq!((found(Some("소설"), ""), found(None, "없는 말")), (0, 0));
+
+    phone.remove_book(id.clone()).unwrap();
+    assert!(phone.book(id.clone()).is_none());
+    assert!(phone.desk().unwrap().books.is_empty());
+    assert!(!server.dir.join(format!("phone/covers/{id}")).exists());
+}
+
+#[test]
+fn reports_are_moderated_and_appealed() {
+    let server = Server::new("moderation");
+    let id = publish(&server, "author");
+    let author = server.device("author");
+    author.log_in("author".into(), password()).unwrap();
+    let reader = server.device("reader");
+    reader.sign_up("reader".into(), password(), true).unwrap();
+    let admin = server.device("admin");
+    admin.sign_up("operator".into(), password(), true).unwrap();
+    assert!(admin.overview().is_err());
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let status = Command::new(root.join("target/release/yeobaek"))
+        .current_dir(&root)
+        .args(["--admin", "operator"])
+        .env("YB_DATA", server.dir.join("server"))
+        .status();
+    assert!(status.unwrap().success());
+    admin.refresh().unwrap();
+    assert!(admin.account().admin);
+
+    let outcome = || reader.desk().unwrap().reports[0].outcome.clone();
+    reader.report(id.clone(), "제 글이에요".into()).unwrap();
+    assert_eq!(outcome(), "검토 중");
+    let overview = admin.overview().unwrap();
+    assert_eq!((overview.users, overview.books), (3, 1));
+    let case = &overview.cases[0];
+    assert_eq!((&case.book, case.reason.as_str()), (&id, "제 글이에요"));
+    assert!(case.visible && case.created.is_some());
+    admin.moderate(id.clone(), Decision::Dismiss).unwrap();
+    assert_eq!(outcome(), "검토 후 공개 유지");
+    assert!(admin.overview().unwrap().cases.is_empty());
+
+    reader.report(id.clone(), "다시".into()).unwrap();
+    admin
+        .moderate(id.clone(), Decision::HideForCopyright)
+        .unwrap();
+    assert_eq!(outcome(), "공개 중지");
+    assert!(admin.book(id.clone()).is_none());
+    let mine = &author.desk().unwrap().books[0];
+    assert_eq!(mine.hidden_reason.as_deref(), Some("저작권 침해 신고"));
+    assert!(!mine.visible && mine.hidden_at.is_some() && mine.appealed_at.is_none());
+    author.appeal(id.clone(), "직접 썼어요".into()).unwrap();
+    assert!(author.desk().unwrap().books[0].appealed_at.is_some());
+    let case = &admin.overview().unwrap().cases[0];
+    assert_eq!(case.appeal.as_deref(), Some("직접 썼어요"));
+    admin.moderate(id.clone(), Decision::Restore).unwrap();
+    assert!(author.desk().unwrap().books[0].visible);
+
+    // Connections are made in a browser, so this one is put there by hand.
+    let db = server.dir.join("server/yeobaek.sqlite3");
+    let grant = "INSERT INTO grants VALUES('c1','author','client','','claude.ai','t',1,'a','r',NULL,9999999999)";
+    let status = Command::new("sqlite3").arg(db).arg(grant).status().unwrap();
+    assert!(status.success());
+    let apps = author.desk().unwrap().connections;
+    assert_eq!(
+        (apps[0].name.as_str(), apps[0].host.as_str()),
+        ("claude.ai", "claude.ai")
+    );
+    author.disconnect("c1".into()).unwrap();
+    assert!(author.desk().unwrap().connections.is_empty());
 }
 
 #[test]

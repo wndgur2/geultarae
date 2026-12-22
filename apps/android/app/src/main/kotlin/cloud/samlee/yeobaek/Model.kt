@@ -14,17 +14,15 @@ import cloud.samlee.yeobaek.engine.EngineException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
 class YeobaekApp : Application() {
-    val model by lazy {
-        Model(Engine(File(noBackupFilesDir, "engine").path, siteForTests))
-    }
+    /** Tests replace it before the first screen. */
+    var made = lazy { Model(Engine(File(noBackupFilesDir, "engine").path, null)) }
+    val model get() = made.value
     val settings by lazy { Settings(this) }
-
-    companion object {
-        /** Set by tests before the first screen. */
-        var siteForTests: String? = null
-    }
 }
 
 enum class Theme(val title: String, val dark: Boolean?) {
@@ -39,6 +37,7 @@ class Settings(context: Context) {
     private val chosenTheme = mutableStateOf(
         Theme.entries.find { it.name == file.getString("theme", null) } ?: Theme.AUTOMATIC,
     )
+    private val chosenSpread = mutableStateOf(file.getBoolean("spread", true))
     private val chosenSize = mutableFloatStateOf(file.getFloat("fontSize", 19f))
 
     var theme: Theme
@@ -46,6 +45,13 @@ class Settings(context: Context) {
         set(value) {
             chosenTheme.value = value
             file.edit().putString("theme", value.name).apply()
+        }
+    /** Two pages side by side where there is room. */
+    var spread: Boolean
+        get() = chosenSpread.value
+        set(value) {
+            chosenSpread.value = value
+            file.edit().putBoolean("spread", value).apply()
         }
     var fontSize: Float
         get() = chosenSize.floatValue
@@ -64,8 +70,17 @@ val Context.settings get() = (applicationContext as YeobaekApp).settings
 
 /** The engine, plus what screens need to notice when its answers change. */
 class Model(val engine: Engine) {
+    /** Grows when a cover was replaced under the same book. */
+    var coverEdits by mutableIntStateOf(0)
+
     /** Kept here, so that opening a book doesn't lose the place. */
     val passages = Passages(engine)
+
+    /** The book being published or changed. Kept here to survive a rotation. */
+    var editor by mutableStateOf<Editor?>(null)
+
+    /** Text that tests publish, as they can't choose a file. */
+    var manuscriptForTests: String? = null
 
     var account by mutableStateOf(engine.account())
         private set
@@ -98,6 +113,13 @@ class Model(val engine: Engine) {
         return failure
     }
 }
+
+/** A time from the server as a Korean date. */
+fun Long.day(): String = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.KOREAN).format(Date(this * 1000))
+
+/** Cuts off what the server would refuse as too long. */
+fun String.limit(count: Int): String =
+    if (codePointCount(0, length) <= count) this else substring(0, offsetByCodePoints(0, count))
 
 /** Runs an engine call that may wait for the network. Null, or why it failed. */
 suspend fun attempt(call: () -> Unit): String? = withContext(Dispatchers.IO) {

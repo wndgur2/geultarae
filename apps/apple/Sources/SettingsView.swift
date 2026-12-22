@@ -77,6 +77,8 @@ struct SettingsView: View {
         if hasWideScreen { Toggle("넓은 화면에서 두 쪽 보기", isOn: $spread) }
       }
       Section {
+        Link("AI에서 읽고 쓰기", destination: URL(string: model.engine.connectLink())!)
+          .foregroundStyle(Color.brand)
         LegalLinks()
         Link("웹에서 글타래 열기", destination: model.site).foregroundStyle(Color.brand)
         LabeledContent("버전", value: version)

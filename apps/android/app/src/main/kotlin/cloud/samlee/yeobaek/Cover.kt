@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun Cover(model: Model, book: Book) {
     val context = LocalContext.current.applicationContext
-    val picture by produceState<ImageBitmap?>(null, book.id, book.hasCover) {
+    val picture by produceState<ImageBitmap?>(null, book.id, book.hasCover, model.coverEdits) {
         val tile = book.tile?.toInt()
         value = withContext(Dispatchers.IO) {
             when {

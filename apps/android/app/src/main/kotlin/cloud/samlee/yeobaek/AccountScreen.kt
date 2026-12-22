@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -62,7 +63,12 @@ private enum class Mode(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(model: Model, close: () -> Unit) {
+fun AccountScreen(
+    model: Model,
+    showAuthor: (String) -> Unit,
+    showAdmin: () -> Unit,
+    close: () -> Unit,
+) {
     var mode by rememberSaveable { mutableStateOf(Mode.LOG_IN) }
     var recovery by rememberSaveable { mutableStateOf<String?>(null) }
     val code = recovery
@@ -101,7 +107,7 @@ fun AccountScreen(model: Model, close: () -> Unit) {
         ) {
             when {
                 code != null -> SaveCode(code, close)
-                name != null -> SignedIn(model, name, close)
+                name != null -> SignedIn(model, name, showAuthor, showAdmin, close)
                 else -> SignedOut(model, mode, { mode = it }, { recovery = it }, close)
             }
             LegalLinks(model)
@@ -172,7 +178,7 @@ private fun SignedOut(
 }
 
 @Composable
-private fun Consent(text: String, given: Boolean, change: (Boolean) -> Unit) {
+fun Consent(text: String, given: Boolean, change: (Boolean) -> Unit) {
     Row(
         Modifier.testTag(text).toggleable(given, role = Role.Checkbox, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically,
@@ -197,7 +203,13 @@ private fun SaveCode(code: String, close: () -> Unit) {
 }
 
 @Composable
-private fun SignedIn(model: Model, name: String, close: () -> Unit) {
+private fun SignedIn(
+    model: Model,
+    name: String,
+    showAuthor: (String) -> Unit,
+    showAdmin: () -> Unit,
+    close: () -> Unit,
+) {
     var deletes by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     suspend fun leave(call: () -> Unit): String? {
@@ -208,8 +220,8 @@ private fun SignedIn(model: Model, name: String, close: () -> Unit) {
         }
         return failure
     }
-    Text("원고 올리기와 출판물 관리는 아직 웹에서 할 수 있어요.")
-    Submit("로그아웃") { leave { model.engine.logOut() } }
+    Desk(model, showAuthor, showAdmin)
+    Submit("로그아웃", tag = "log-out") { leave { model.engine.logOut() } }
     if (deletes) {
         Text("$name 계정과 모든 출판물, 저장한 글 목록, 활동 기록을 삭제합니다. 되돌릴 수 없어요.")
         Password(password, "비밀번호", false) { password = it }
@@ -237,10 +249,11 @@ private fun Password(value: String, label: String, new: Boolean, change: (String
 
 /** Runs a request once at a time and shows why it failed. */
 @Composable
-private fun Submit(
+fun Submit(
     title: String,
     enabled: Boolean = true,
-    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    color: Color = MaterialTheme.colorScheme.primary,
+    tag: String = "submit",
     action: suspend () -> String?,
 ) {
     val scope = rememberCoroutineScope()
@@ -255,7 +268,7 @@ private fun Submit(
                 busy = false
             }
         },
-        Modifier.testTag("submit"),
+        Modifier.testTag(tag),
         enabled = enabled && !busy,
         colors = ButtonDefaults.buttonColors(containerColor = color),
     ) { Text(title) }

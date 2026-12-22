@@ -111,7 +111,8 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
     var failure by remember { mutableStateOf<String?>(null) }
 
     val gap = with(density) { 56.dp.roundToPx() }
-    val columns = if (with(density) { area.width.toDp() } >= 760.dp) 2 else 1
+    val wide = with(density) { area.width.toDp() } >= 760.dp
+    val columns = if (wide && settings.spread) 2 else 1
 
     fun show(target: Int) {
         val shown = pages ?: return
@@ -163,7 +164,7 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
         }
     }
     // Lays out a new part, or the same one after its page changed shape.
-    LaunchedEffect(part, area, fontSize, density.fontScale) {
+    LaunchedEffect(part, area, columns, fontSize, density.fontScale) {
         val text = part ?: return@LaunchedEffect
         if (area.width == 0 || area.height == 0) return@LaunchedEffect
         val character = pages?.pages?.getOrNull(page)?.character ?: 0
@@ -252,6 +253,12 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
                     )
                 }
                 Menu({ Icon(Icons.Outlined.MoreVert, "더 보기") }, !quiet) { dismiss ->
+                    if (wide) {
+                        DropdownMenuItem({ Text(if (settings.spread) "한 쪽 보기" else "두 쪽 보기") }, {
+                            dismiss()
+                            settings.spread = !settings.spread
+                        })
+                    }
                     DropdownMenuItem({ Text("공유") }, {
                         dismiss()
                         context.share(model.engine.bookLink(book))
@@ -401,9 +408,9 @@ private fun ReportDialog(model: Model, book: String, close: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (signedIn) {
-                    Text("저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요.")
+                    Text("저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요. 처리 결과는 계정 화면에 표시돼요.")
                     OutlinedTextField(
-                        reason, { reason = it.take(500) }, Modifier.heightIn(min = 120.dp),
+                        reason, { reason = it.limit(500) }, Modifier.heightIn(min = 120.dp),
                         label = { Text("신고 사유 · 500자 이내") },
                     )
                     failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }

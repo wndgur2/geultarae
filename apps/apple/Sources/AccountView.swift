@@ -11,6 +11,7 @@ struct AccountView: View {
   @State private var agreed = false
   @State private var deletes = false
   @State private var recovery: String?
+  @State private var reading: Reading?
 
   private enum Mode: String, CaseIterable {
     case logIn = "로그인"
@@ -34,6 +35,7 @@ struct AccountView: View {
       }
       .formStyle(.grouped)
       .navigationTitle(recovery == nil ? model.account.name ?? mode.rawValue : "복구 코드")
+      .navigationDestination(for: AuthorLink.self) { AuthorView(id: $0.id) }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           // The code is shown only once, so leaving needs its own button.
@@ -42,7 +44,12 @@ struct AccountView: View {
       }
     }
     .tint(.brand)
-    .frame(minWidth: 340, minHeight: 480)
+    .frame(minWidth: 380, minHeight: 560)
+    #if os(iOS)
+      // A sheet hides the screen that opens books otherwise.
+      .environment(\.openBook, OpenBook { reading = Reading(id: $0) })
+      .fullScreenCover(item: $reading, onDismiss: model.changed) { ReaderView(start: $0.id) }
+    #endif
     .interactiveDismissDisabled(recovery != nil)
   }
 
@@ -74,11 +81,11 @@ struct AccountView: View {
         Toggle("만 14세 이상이에요.", isOn: $isOldEnough)
           .accessibilityIdentifier("old-enough")
         Toggle(isOn: $agreed) {
-          Text(linked("[이용약관](\(model.engine.termsLink()))에 동의해요."))
+          Text(AttributedString.linked("[이용약관](\(model.engine.termsLink()))에 동의해요."))
         }
-          .accessibilityIdentifier("agreed")
+        .accessibilityIdentifier("agreed")
         Text(
-          linked(
+          AttributedString.linked(
             "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. [개인정보 처리방침](\(model.engine.privacyLink()))에서 자세히 볼 수 있어요."
           )
         )
@@ -106,11 +113,6 @@ struct AccountView: View {
     }
   }
 
-  /// `Text` doesn't fill in addresses inside Markdown links.
-  private func linked(_ markdown: String) -> AttributedString {
-    (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
-  }
-
   @ViewBuilder private func saveCode(_ code: String) -> some View {
     Section {
       Text(code).font(.body.monospaced()).textSelection(.enabled)
@@ -122,14 +124,13 @@ struct AccountView: View {
   }
 
   @ViewBuilder private func signedIn(_ name: String) -> some View {
+    DeskSections()
     Section {
-      SubmitButton("로그아웃") {
+      SubmitButton("로그아웃", id: "log-out") {
         try await model.work { try $0.logOut() }
         model.changed()
         dismiss()
       }
-    } footer: {
-      Text("원고 올리기와 출판물 관리는 아직 웹에서 할 수 있어요.")
     }
     Section {
       if deletes {
@@ -151,20 +152,29 @@ struct AccountView: View {
   }
 }
 
+extension AttributedString {
+  /// `Text` doesn't fill in addresses inside Markdown links.
+  static func linked(_ markdown: String) -> AttributedString {
+    (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+  }
+}
+
 /// Runs a request once at a time and shows why it failed.
 struct SubmitButton: View {
   private let title: String
   private let role: ButtonRole?
   private let disabled: Bool
+  private let id: String
   private let action: @MainActor () async throws -> Void
   @State private var busy = false
   @State private var failure: String?
 
   init(
-    _ title: String, role: ButtonRole? = nil, disabled: Bool = false,
+    _ title: String, role: ButtonRole? = nil, disabled: Bool = false, id: String = "submit",
     action: @escaping @MainActor () async throws -> Void
   ) {
-    (self.title, self.role, self.disabled, self.action) = (title, role, disabled, action)
+    (self.title, self.role, self.disabled) = (title, role, disabled)
+    (self.id, self.action) = (id, action)
   }
 
   var body: some View {
@@ -180,7 +190,7 @@ struct SubmitButton: View {
       if busy { ProgressView() } else { Text(title) }
     }
     .disabled(busy || disabled)
-    .accessibilityIdentifier("submit")
+    .accessibilityIdentifier(id)
   }
 }
 
