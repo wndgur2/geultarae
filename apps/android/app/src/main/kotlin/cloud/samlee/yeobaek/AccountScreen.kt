@@ -258,7 +258,7 @@ private fun Policy(model: Model) {
     if (contact.isNotEmpty()) Text("운영 및 권리 침해 문의 · $contact")
     Text("무료로 읽기", fontWeight = FontWeight.Bold)
     Text(
-        "저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. " +
+        "저작권은 창작자에게 있습니다. 기본 수록작 9편은 글타래를 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. " +
             "권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
     )
     Text("저장하는 정보", fontWeight = FontWeight.Bold)

@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -107,7 +108,13 @@ fun FeedScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (feed == Feed.HOME) "여백" else feed.look.title, fontWeight = FontWeight.Bold) },
+                title = {
+                    if (feed == Feed.HOME) {
+                        Icon(painterResource(R.drawable.logo), "글타래")
+                    } else {
+                        Text(feed.look.title, fontWeight = FontWeight.Bold)
+                    }
+                },
                 actions = {
                     IconButton({
                         searches = !searches
@@ -338,7 +345,7 @@ fun AuthorScreen(model: Model, id: String, open: (String, List<String>) -> Unit,
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             author.genres.joinToString(" · ") + " / 출간작 ${author.books.size}권" +
-                                if (author.fictional) " / 여백 가상 작가" else "",
+                                if (author.fictional) " / 글타래 가상 작가" else "",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(introduction)

@@ -42,7 +42,7 @@ struct ReaderView: View {
     #if os(iOS)
       .statusBarHidden(hidesControls)
     #else
-      .navigationTitle(volume?.title ?? "여백")
+      .navigationTitle(volume?.title ?? "글타래")
     #endif
     .task { await open(start.book) }
     .task {
