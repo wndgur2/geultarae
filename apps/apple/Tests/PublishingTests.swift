@@ -136,9 +136,9 @@ final class PublishingTests: AppTests {
   private func canPress(_ element: XCUIElement) -> Bool {
     guard element.exists, element.isHittable else { return false }
     #if os(macOS)
-      // Below the form is a bar with buttons, which would take the click.
-      let sheet = app.sheets.firstMatch
-      return !sheet.exists || element.frame.maxY < sheet.frame.maxY - 60
+      // Some sheets end in a bar with this button, which would take the click.
+      let close = app.sheets.buttons["닫기"].firstMatch
+      return !close.exists || element.frame.maxY < close.frame.minY - 10
     #else
       return true
     #endif
