@@ -102,11 +102,11 @@ fn publish(server: &Server, name: &str) -> String {
             serde_json::from_str(&reply.body_mut().read_to_string().unwrap()).unwrap();
         (value, cookie.unwrap_or_default())
     };
-    let user = json!({"name":name,"password":password()});
+    let user = json!({"name":name,"password":password(),"agreed":true});
     let (_, cookie) = post("signup", "", "", user.to_string());
     let text = format!("# 하나\n{}\n# 둘\n끝", "한글 문장입니다.\n".repeat(20000));
     let id = post("import", &cookie, "md", text).0["id"].clone();
-    let meta = json!({"id":id,"title":"두 장","author":"글쓴이","description":"설명","genre":"소설","rights":true});
+    let meta = json!({"id":id,"title":"두 장","author":"글쓴이","description":"설명","genre":"소설","rights":true,"license":true});
     post("publish", &cookie, "", meta.to_string());
     id.as_str().unwrap().into()
 }

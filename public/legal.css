@@ -1,0 +1,86 @@
+body {
+  letter-spacing: -0.02em;
+}
+nav,
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding-top: 16px;
+  font-size: 14px;
+}
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ds-ink-2);
+}
+nav a:first-child {
+  margin-right: auto;
+  color: var(--ds-ink);
+  font-weight: 700;
+}
+@media (max-width: 599px) {
+  nav a:first-child {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+main {
+  padding-bottom: 80px;
+  font-size: 16px;
+  line-height: 1.75;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+h1 {
+  margin: 40px 0 12px;
+  font-size: 28px;
+}
+h2 {
+  margin: 40px 0 8px;
+  font-size: 19px;
+  scroll-margin-top: 20px;
+}
+main p,
+main ul,
+main ol {
+  margin: 0 0 12px;
+}
+main ul,
+main ol {
+  padding-left: 22px;
+}
+main li {
+  margin-bottom: 6px;
+}
+main a {
+  color: var(--ds-accent-ink);
+  text-decoration: underline;
+}
+.contact {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ds-surface);
+}
+table {
+  width: 100%;
+  margin-bottom: 16px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+th,
+td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--ds-border);
+  text-align: left;
+  vertical-align: top;
+}
+tbody th {
+  width: 7.5em;
+}
