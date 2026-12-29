@@ -223,6 +223,7 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
     val shown = pages
     val total = shown?.pages?.size ?: 1
     val end = minOf(page + columns, total)
+    val tilt = remember(book) { mutableStateOf(0f) }
     val progress = (number + end.toFloat() / total) / (volume?.count?.toInt() ?: 1)
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -318,7 +319,16 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
                         ) { _, change -> distance += change }
                     }
                     .padding(horizontal = 26.dp, vertical = 8.dp)
-                    .onSizeChanged { area = it },
+                    .onSizeChanged { area = it }
+                    .graphicsLayer {
+                        val angle = tilt.value
+                        cameraDistance = size.width * 4.3f
+                        rotationX = 17f * angle
+                        rotationY = -26f * angle
+                        rotationZ = -4f * angle
+                        scaleX = 1f - .24f * angle
+                        scaleY = scaleX
+                    },
             ) {
                 if (shown == null) {
                     if (failure == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -348,7 +358,7 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
                             }
                         }
                     }
-                    PaperTurn(model, book, shown, page, columns, gap, place == null)
+                    PaperTurn(model, book, shown, page, columns, gap, place == null) { tilt.value = it }
                 }
             }
             Column(hidden.padding(horizontal = 14.dp)) {
@@ -418,6 +428,7 @@ private class Spread(val layout: Pages, val first: Int)
 @Composable
 private fun PaperTurn(
     model: Model, book: String, shown: Pages, page: Int, columns: Int, gap: Int, openCover: Boolean,
+    onTilt: (Float) -> Unit,
 ) {
     val incoming = remember(book, shown, page) { Spread(shown, page) }
     var last by remember(book) { mutableStateOf<Spread?>(null) }
@@ -440,7 +451,19 @@ private fun PaperTurn(
             departing = old
         }
         // Compose automatically respects the system animator duration scale.
-        progress.animateTo(1f, tween(if (old == null) 700 else 480, easing = CubicBezierEasing(.4f, 0f, .4f, 1f)))
+        val easing = CubicBezierEasing(.4f, 0f, .4f, 1f)
+        if (old == null) {
+            onTilt(1f)
+            try {
+                progress.animateTo(1f, tween(700, easing = easing)) {
+                    onTilt(((1f - value) * 1.4f).coerceAtMost(1f))
+                }
+            } finally {
+                onTilt(0f)
+            }
+        } else {
+            progress.animateTo(1f, tween(480, easing = easing))
+        }
         departing = null
         opening = null
     }

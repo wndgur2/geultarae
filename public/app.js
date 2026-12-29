@@ -628,7 +628,7 @@ async function openBook(b, restoring = false, passage = null, source) {
   current = b;
   setQuiet(false);
   setColumns();
-  const cover = motion.select(source);
+  const cover = motion.select(source, b.title);
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
   mark($("#keep"), b);

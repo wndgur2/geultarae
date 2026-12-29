@@ -582,7 +582,7 @@ article {
   position: absolute;
   inset: 0;
   background: var(--ds-bg);
-  animation: paper-wash 520ms both;
+  animation: paper-wash 410ms both;
 }
 #reader.unfolding > :not(.paper) {
   position: relative;
@@ -598,7 +598,7 @@ article {
 }
 @keyframes tools-in {
   0%,
-  65% {
+  78% {
     opacity: 0;
   }
   100% {
@@ -692,8 +692,19 @@ article {
   height: 100%;
   text-align: left;
 }
-.board .verso {
+.board .verso,
+.board-shadow {
   border-radius: 6px 2px 2px 6px;
+}
+.board-shadow {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg) translateZ(-0.25px);
+  backface-visibility: hidden;
+  box-shadow:
+    -1px 2px 0 #3e312535,
+    -3px 5px 0 var(--ds-border),
+    -7px 12px 26px #140d0129;
 }
 #reader.awaiting-page,
 #reader.awaiting-page::backdrop {
@@ -741,20 +752,42 @@ article {
     transparent 70%
   );
 }
-.page-edges {
+.cut {
   position: absolute;
-  inset: 4px auto 1px calc(100% - 1px);
-  width: clamp(5px, 1vw, 12px);
-  transform-origin: left;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.fore-edge {
+  top: 0;
+  height: 100%;
+  width: var(--depth);
+  transform: rotateY(90deg);
   background:
-    linear-gradient(90deg, #0003, transparent 45%, #0002),
+    linear-gradient(90deg, #0002, transparent 30%, #0003),
     repeating-linear-gradient(
       90deg,
       var(--ds-bg) 0 1px,
       var(--ds-border) 1px 2px
     );
-  border-radius: 0 4px 3px 0;
-  box-shadow: 2px 2px 3px #18110930;
+}
+.foot {
+  top: calc(100% - 0.5px);
+  height: var(--depth);
+  transform: rotateX(-90deg);
+  background:
+    linear-gradient(#30200f40, #160d004a),
+    repeating-linear-gradient(var(--ds-bg) 0 1px, var(--ds-border) 1px 2px);
+}
+.endpaper {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  text-align: center;
+  font: 700 1.6rem/1.5 var(--book-font);
+  padding: 12%;
+  color: var(--ds-ink-2);
+  background: var(--ds-surface);
 }
 .binding {
   position: absolute;
