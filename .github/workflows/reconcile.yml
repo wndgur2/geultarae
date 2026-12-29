@@ -13,7 +13,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 6
     permissions:
       actions: write
       contents: read
@@ -27,27 +27,43 @@ jobs:
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
           [[ $TESTED =~ ^[a-f0-9]{40}$ ]]
-          # The webhook's pull_requests array can be empty after auto-merge.
-          PR=$(gh api "$api/commits/$TESTED/pulls" | jq -r --arg sha "$TESTED" --arg repo "$GITHUB_REPOSITORY" '
-            [.[] | select(.head.sha == $sha and .base.ref == "main"
-              and .head.repo.full_name == $repo and (.state == "open" or .merged_at != null))]
-            | max_by(.number) | .number // empty')
-          [[ $PR =~ ^[0-9]+$ ]] || exit 0
-          for _ in {1..12}; do
-            info=$(gh api "$api/pulls/$PR")
-            [[ $(jq -r .head.sha <<<"$info") == "$TESTED" ]] || exit 0
-            if [[ $(jq -r .merged <<<"$info") == true ]]; then
-              sha=$(jq -r .merge_commit_sha <<<"$info")
+          # Right after a merge the API can still give an old answer. Only a
+          # draft or a newer head ends the wait early. Ask main whether it
+          # contains the commit rather than trust the PR's merged state.
+          state=unknown
+          for _ in {1..24}; do
+            contained=$(gh api "$api/compare/$TESTED...main" --jq '.status == "ahead" or .status == "identical"') || contained=false
+            if [[ $contained == true ]]; then
+              # Give a normal push run time to appear.
               sleep 10
-              [[ $(gh api "$api/commits/main" --jq .sha) == "$sha" ]] || exit 0
-              count=$(gh api "$api/actions/workflows/pipeline.yml/runs?head_sha=$sha&branch=main" --jq '.total_count')
+              sha=$(gh api "$api/commits/main" --jq .sha)
+              count=$(gh api "$api/actions/workflows/pipeline.yml/runs?head_sha=$sha&branch=main" --jq .total_count)
               if [[ $count == 0 ]]; then
                 gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref main
+                echo "Requested the missing run for $sha"
+              else
+                echo "Main $sha already has a run"
               fi
               exit 0
             fi
-            [[ $(jq -r .state <<<"$info") == open ]] || exit 0
+            # The webhook's pull_requests array can be empty after auto-merge.
+            state=$(gh api "$api/commits/$TESTED/pulls" | jq -r --arg sha "$TESTED" --arg repo "$GITHUB_REPOSITORY" '
+              [.[] | select(.base.ref == "main" and .head.repo.full_name == $repo)]
+              | max_by(.number)
+              | if . == null then "unknown"
+                elif .state != "open" then "closed"
+                elif .head.sha != $sha then "outdated"
+                elif .draft then "draft"
+                else "open" end') || state=unknown
+            if [[ $state == draft || $state == outdated ]]; then
+              echo "Nothing to deploy: $state"
+              exit 0
+            fi
             sleep 5
           done
+          if [[ $state == closed ]]; then
+            echo 'Closed without merging'
+            exit 0
+          fi
           echo 'Merge still pending. Check required status checks.' >&2
           exit 1

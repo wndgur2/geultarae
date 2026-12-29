@@ -189,6 +189,24 @@ article h2 {
 article p {
   margin: 0 0 1em;
 }
+/* As high as an empty paragraph. */
+article p.gap {
+  margin-bottom: 4em;
+}
+article figure {
+  margin: 0 0 1em;
+  break-inside: avoid;
+  line-height: 0;
+}
+/* Fits both the column and the page. layout() in app.js sets its height. */
+article img {
+  display: block;
+  height: auto;
+  max-width: min(100%, var(--page) * var(--ratio));
+  margin: auto;
+  border-radius: 4px;
+  background: var(--ds-border);
+}
 #reader {
   color: var(--ds-ink);
   margin: auto;
@@ -241,14 +259,18 @@ article h2 {
   font-weight: 400;
   font-size: 16px;
 }
-#editor .rights {
+#editor .rights,
+#panel .rights {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 18px;
   font-weight: 500;
 }
-#rights {
+#panel .rights {
+  margin: 0;
+}
+.rights input {
   accent-color: var(--ds-accent);
   width: 20px;
   height: 20px;
@@ -317,8 +339,12 @@ footer {
   font-size: 14px;
   flex-wrap: wrap;
 }
-footer select {
+footer select,
+footer a {
   color: inherit;
+}
+footer a {
+  text-decoration: none;
 }
 #editor:has(fieldset:not([hidden])) .drop {
   flex-direction: row;
@@ -406,6 +432,11 @@ footer select {
 #reader article {
   font-family: var(--book-font);
 }
+/* AppleMyungjo has a single, thin weight, and on a Mac the page's
+   "antialiased" setting thins it further. Headings are already bold. */
+article p {
+  -webkit-font-smoothing: auto;
+}
 article {
   touch-action: pan-y;
 }
@@ -485,6 +516,12 @@ article {
   height: 100%;
   border-left: 1px solid;
 }
+/* Same width as the two-page check in app.js. */
+@media (max-width: 759.98px) {
+  #viewMode {
+    display: none;
+  }
+}
 #readingHint {
   text-align: center;
   color: var(--ds-ink-2);
@@ -502,23 +539,11 @@ article {
   cursor: pointer;
 }
 @media (max-width: 600px) {
-  #viewMode i {
-    display: none;
-  }
-  #viewMode button {
-    padding: 0 8px;
-  }
   .readerLine {
     gap: 3px;
   }
   .readerLine > button {
     flex-shrink: 0;
-  }
-  #reader[data-columns="2"] article {
-    line-height: 1.8;
-  }
-  #reader[data-columns="2"] h2 {
-    font-size: 1.1em;
   }
 }
 @media (prefers-reduced-motion: reduce) {

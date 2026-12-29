@@ -11,6 +11,10 @@ use tiny_http::{Header, Request, Response, Server};
 mod account;
 mod convert;
 mod limits;
+mod mcp;
+mod oauth;
+mod pdf;
+mod pictures;
 mod press;
 #[derive(Debug)]
 struct Failure(u16, String);
@@ -26,6 +30,8 @@ impl From<rusqlite::Error> for Failure {
         Self(500, "저장소 오류입니다. 다시 시도해 주세요.".into())
     }
 }
+/// Effective date of public/terms.html. Change both together.
+const TERMS: &str = "2026-12-22";
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -88,16 +94,58 @@ fn stats(c: &Db) -> Result<V> {
     let (users,books,active):(i64,i64,i64)=c.query_row("SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM books WHERE visible),(SELECT COUNT(*) FROM activity WHERE week=?)",[week()],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
     Ok(json!({"retained":retained,"active":active,"users":users,"books":books}))
 }
+/// Counts a reader who opened a public book, once a day.
+fn view(c: &Db, r: &Request, v: &V, user: &str) -> Result<V> {
+    let id = field(v, "id", 32)?;
+    let public = matches!(id.as_bytes(), [b's', b'0'..=b'8'])
+        || c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM books WHERE id=? AND visible)",
+            [id],
+            |r| r.get(0),
+        )?;
+    if !public {
+        return Err(Failure(404, "공개된 책을 찾을 수 없어요.".into()));
+    }
+    if limits::first_view(r, user, id) {
+        c.execute(
+            "INSERT INTO views VALUES(?,1) ON CONFLICT(book) DO UPDATE SET n=n+1",
+            [id],
+        )?;
+    }
+    let views: i64 = c
+        .query_row("SELECT n FROM views WHERE book=?", [id], |r| r.get(0))
+        .optional()?
+        .unwrap_or(0);
+    Ok(json!({ "views": views }))
+}
 fn cleanup(c: &Db) -> rusqlite::Result<()> {
-    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
+    c.execute_batch("DELETE FROM drafts WHERE created<unixepoch()-86400; DELETE FROM sessions WHERE expires<unixepoch(); DELETE FROM codes WHERE expires<unixepoch(); DELETE FROM activity WHERE week<(unixepoch()/86400+3)/7-3;")?;
+    c.execute(
+        "DELETE FROM grants WHERE expires<unixepoch()-?",
+        [oauth::IDLE],
+    )?;
     Ok(())
 }
-fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
-    let method = r.method().as_str().to_owned();
+/// Without the TLS proxy, only this machine may call the server.
+fn local_only(r: &Request) -> Result<()> {
     let host = header(r, "Host").split(':').next().unwrap_or("");
     if env::var_os("YB_SECURE").is_none() && !matches!(host, "127.0.0.1" | "localhost") {
         return Err(Failure(403, "서비스 주소를 확인하세요.".into()));
     }
+    Ok(())
+}
+/// The address the visitor used, without a trailing slash.
+fn site(r: &Request) -> String {
+    let scheme = if env::var_os("YB_SECURE").is_some() {
+        "https"
+    } else {
+        "http"
+    };
+    format!("{scheme}://{}", header(r, "Host"))
+}
+fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
+    let method = r.method().as_str().to_owned();
+    local_only(r)?;
     let mut c = db()?;
     if key == "health" {
         c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get::<_, i64>(0))?;
@@ -123,8 +171,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                     "SELECT json_quote(author) FROM subscriptions WHERE user=?",
                     [&user],
                 )?;
-                let contact = env::var("YB_CONTACT").unwrap_or_default();
-                Ok(json!({"name":user,"admin":admin,"contact":contact,"shelf":shelf,"following":following}))
+                Ok(json!({"name":user,"admin":admin,"contact":contact(),"shelf":shelf,"following":following}))
             }
             "books" => list(
                 &c,
@@ -138,13 +185,33 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
                 WHERE visible ORDER BY created DESC,books.rowid DESC",
                 [],
             ),
+            // Apart from the books, since the bundled ones are not in that list.
+            "views" => {
+                let views: String = c.query_row(
+                    "SELECT json_group_object(book,n) FROM views WHERE book GLOB 's[0-8]'
+                     OR book IN (SELECT id FROM books WHERE visible)",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok(serde_json::from_str(&views).map_err(|_| "데이터 오류")?)
+            }
             "mine" if !user.is_empty() => list(
                 &c,
-                "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id)
+                "SELECT json_set(meta,'$.visible',visible,'$.authorId',a.id,
+                    '$.hidden',n.reason,'$.hiddenAt',n.created,'$.appealed',n.appealed)
                 FROM books JOIN authors a ON a.user=books.user AND a.pen=json_extract(meta,'$.author')
-                WHERE books.user=? ORDER BY created DESC",
+                LEFT JOIN notices n ON n.book=books.id AND NOT visible
+                WHERE books.user=? ORDER BY books.created DESC",
                 [&user],
             ),
+            "reports" if !user.is_empty() => list(
+                &c,
+                "SELECT json_object('title',json_extract(meta,'$.title'),'created',r.created,
+                    'closed',closed,'visible',visible)
+                FROM reports r JOIN books b ON b.id=book WHERE r.user=? ORDER BY r.created DESC",
+                [&user],
+            ),
+            "connections" if !user.is_empty() => oauth::connections(&c, &user),
             _ if key.starts_with("authors/") => {
                 let id = &key["authors/".len()..];
                 c.query_row(
@@ -158,11 +225,14 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
             "admin" if admin => {
                 let reports = list(
                     &c,
-                    "SELECT json_object('id',r.id,'book',book,'title',json_extract(meta,'$.title'),
-                    'reason',reason,'visible',visible) FROM reports r JOIN books b ON b.id=book
+                    "SELECT json_object('id',r.id,'book',b.id,'title',json_extract(meta,'$.title'),
+                    'reason',r.reason,'created',r.created,'visible',visible,
+                    'appeal',n.appeal,'appealed',n.appealed)
+                    FROM reports r JOIN books b ON b.id=r.book LEFT JOIN notices n ON n.book=b.id
                     WHERE NOT closed OR NOT visible
                     UNION ALL SELECT json_object('book',b.id,'title',json_extract(b.meta,'$.title'),
-                    'reason','신고자 탈퇴','visible',0) FROM books b WHERE NOT b.visible
+                    'reason','신고자 탈퇴','visible',0,'appeal',n.appeal,'appealed',n.appealed)
+                    FROM books b LEFT JOIN notices n ON n.book=b.id WHERE NOT b.visible
                     AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.book=b.id)",
                     [],
                 )?;
@@ -178,7 +248,7 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
         return Err(Failure(403, "허용되지 않은 요청입니다.".into()));
     }
     limits::check(r, key)?;
-    if !matches!(key, "login" | "signup" | "recover") && user.is_empty() {
+    if !matches!(key, "login" | "signup" | "recover" | "authorize" | "view") && user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
     }
     if !header(r, "X-Account").is_empty() && header(r, "X-Account") != user {
@@ -205,10 +275,26 @@ fn api(r: &mut Request, key: &str, cookie: &mut Option<String>) -> Result<V> {
     ) {
         return account::auth(&mut c, key, &v, &user, &sid, cookie);
     }
+    if key == "view" {
+        return view(&c, r, &v, &user);
+    }
+    if key == "authorize" {
+        return oauth::authorize(&c, &v, &user, &site(r));
+    }
     if user.is_empty() {
         return Err(Failure(401, "로그인 후 다시 시도해 주세요.".into()));
     }
+    if key == "disconnect" {
+        return oauth::disconnect(&c, &v, &user);
+    }
     press::action(&mut c, key, &v, &user, admin)
+}
+/// Shown to everyone as the operator, privacy officer and rights contact.
+fn contact() -> String {
+    env::var("YB_CONTACT")
+        .ok()
+        .filter(|contact| !contact.trim().is_empty())
+        .unwrap_or_else(|| "Lee Junghyeok · dkandjsl@gmail.com".into())
 }
 type Asset = (&'static str, Vec<u8>);
 fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
@@ -232,6 +318,21 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
                 c.query_row(
                     "SELECT cover FROM books WHERE id=? AND visible AND cover IS NOT NULL",
                     [id],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .ok_or_else(missing)?,
+            ));
+        }
+        if let Some(n) = file
+            .strip_suffix(".jpg")
+            .and_then(|s| s.parse::<u32>().ok())
+        {
+            return Ok((
+                "image/jpeg",
+                c.query_row(
+                    "SELECT data FROM pictures JOIN books ON id=book WHERE visible AND book=? AND n=?",
+                    params![id, n],
                     |r| r.get(0),
                 )
                 .optional()?
@@ -269,18 +370,32 @@ fn asset(url: &str, root: &std::path::Path) -> Result<Asset> {
         "svg" => "image/svg+xml",
         _ => return Err(missing()),
     };
-    Ok((mime, fs::read(root.join(path)).map_err(|_| missing())?))
+    let data = fs::read(root.join(path)).map_err(|_| missing())?;
+    if path.ends_with(".html") {
+        let page = String::from_utf8(data).map_err(|_| missing())?;
+        let contact = contact()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        return Ok((mime, page.replace("{{contact}}", &contact).into_bytes()));
+    }
+    Ok((mime, data))
 }
 fn handle(mut r: Request, root: &std::path::Path) {
     let url = r.url().split('?').next().unwrap().to_owned();
+    let site = site(&r);
     let mut cookie = None;
     let result = if let Some(key) = url.strip_prefix("/api/") {
-        api(&mut r, key, &mut cookie).map(|v| ("application/json", v.to_string().into_bytes()))
+        api(&mut r, key, &mut cookie).map(|v| (200, "application/json", v.to_string().into_bytes()))
+    } else if url == "/mcp" {
+        mcp::handle(&mut r, root, &site).map(|(code, data)| (code, "application/json", data))
+    } else if url.starts_with("/oauth/") || url.starts_with("/.well-known/oauth-") {
+        oauth::handle(&mut r, &url, &site).map(|(code, data)| (code, "application/json", data))
     } else {
-        asset(&url, root)
+        asset(&url, root).map(|(mime, data)| (200, mime, data))
     };
     let (code, mime, data) = match result {
-        Ok((m, b)) => (200, m, b),
+        Ok(reply) => reply,
         Err(Failure(code, msg)) => (
             code,
             "application/json",
@@ -297,12 +412,22 @@ fn handle(mut r: Request, root: &std::path::Path) {
         "Cache-Control",
         if url.starts_with("/art/") {
             "public, max-age=86400"
-        } else if url.starts_with("/api/") || url.starts_with("/data/") {
+        } else if url == "/mcp"
+            || ["/api/", "/data/", "/oauth/"]
+                .iter()
+                .any(|path| url.starts_with(path))
+        {
             "private, no-store"
         } else {
             "no-cache"
         },
     );
+    if code == 405 {
+        add("Allow", "POST");
+    }
+    if code == 401 && url == "/mcp" {
+        add("WWW-Authenticate", &oauth::challenge(&site));
+    }
     if let Some(token) = cookie {
         add(
             "Set-Cookie",
@@ -351,6 +476,7 @@ fn main() {
         _ => panic!("unknown command"),
     }
     drop(c);
+    pdf::tidy();
     let bind = env::var("YB_BIND").unwrap_or_else(|_| "127.0.0.1:4173".into());
     assert!(
         bind.starts_with("127.0.0.1:") || env::var_os("YB_SECURE").is_some(),

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>AI 앱 연결 · 글타래</title>
+  <link rel="icon" href="/mark.svg" />
+  <link rel="stylesheet" href="/ikki/ds.min.css" />
+  <link rel="stylesheet" href="/feed.css" />
+  <link rel="stylesheet" href="/connect.css" />
+  <script defer src="/ikki/ds.js"></script>
+  <script type="module" src="/authorize.js"></script>
+  <main class="connect">
+    <h1>AI 앱 연결</h1>
+    <p id="error" class="error" role="alert"></p>
+    <div id="request" hidden>
+      <p>
+        <strong id="host"></strong>에서 내 글타래 계정으로 글을 올리고
+        공개하려고 해요.
+        <span id="named" hidden
+          >앱이 밝힌 이름은 <strong id="name"></strong>입니다.</span
+        >
+      </p>
+      <p id="local" hidden>
+        이 컴퓨터에서 실행 중인 프로그램이 보낸 요청이에요. 방금 직접 연결을
+        시작했을 때만 허용하세요.
+      </p>
+
+      <form id="login" class="ds-stack" hidden>
+        <label class="ds-field">
+          <span class="ds-label">아이디</span>
+          <input
+            class="ds-input"
+            name="name"
+            autocomplete="username"
+            autocapitalize="none"
+            maxlength="32"
+            required
+          />
+        </label>
+        <label class="ds-field">
+          <span class="ds-label">비밀번호</span>
+          <input
+            class="ds-input"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            minlength="12"
+            maxlength="128"
+            required
+          />
+        </label>
+        <button class="ds-btn ds-btn--primary">로그인</button>
+        <p>
+          계정이 없으면 <a href="/" target="_blank">글타래</a>에서 가입한 뒤 이
+          화면으로 돌아오세요.
+        </p>
+      </form>
+
+      <form id="consent" class="ds-stack" hidden>
+        <p>
+          <strong id="user"></strong> 계정으로 로그인했어요.
+          <button type="button" id="switch" class="link">다른 계정 쓰기</button>
+        </p>
+        <h2>허용하면 이 앱이 할 수 있는 일</h2>
+        <ul>
+          <li>내 원고를 비공개로 올리기</li>
+          <li>올린 원고를 누구나 읽을 수 있게 공개하기</li>
+        </ul>
+        <p>
+          저장함과 읽은 기록은 볼 수 없고, 이미 공개한 책을 고치거나 삭제할 수도
+          없어요. 연결은 글타래의 계정 화면에서 언제든 끊을 수 있어요.
+        </p>
+        <label class="agree">
+          <input type="checkbox" required />
+          <span
+            >이 앱으로는 내가 출판할 권리가 있는 글만 공개하고, 공개하는 글마다
+            <a href="/terms.html" target="_blank">이용약관</a> 5번의 이용 허락에
+            동의해요. 독자가 연결한 AI 서비스에 글을 전달하는 것도 들어
+            있어요.</span
+          >
+        </label>
+        <div class="ds-row">
+          <button class="ds-btn ds-btn--primary">허용</button>
+          <button type="button" id="deny" class="ds-btn ds-btn--secondary">
+            거부
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+</html>

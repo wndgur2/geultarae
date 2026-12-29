@@ -68,6 +68,13 @@ const { chromium } = require("playwright-core"),
     await require("./motion.cjs")(p);
     await click(".card");
     await p.waitForSelector("article p");
+    assert.equal(await p.getAttribute("#reader", "data-columns"), "1");
+    assert.equal(await p.isVisible("#viewMode"), false);
+    assert.match(await p.innerText("#reader small"), /^1 /);
+    await p.screenshot({ path: "work/reader-narrow.png" });
+    // Widening the window brings back two pages.
+    await p.setViewportSize({ width: 800, height: 600 });
+    await p.waitForSelector('#reader[data-columns="2"]');
     assert.equal(await p.locator("#toc option").count(), 10);
     assert.equal(await p.getAttribute("#reader", "data-columns"), "2");
     assert.match(await p.innerText("#reader small"), /^1–2 /);
@@ -91,6 +98,9 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.innerText("#reader small"), spread);
     await p.keyboard.press("ArrowLeft");
     assert.match(await p.innerText("#reader small"), /^1–2 /);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForSelector('#reader[data-columns="1"]');
+    assert.match(await p.innerText("#reader small"), /^1 /);
     await click("article");
     await p.selectOption("#toc", "9");
     await p.waitForSelector("#reader.quiet");
@@ -114,6 +124,20 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#toc"), "9");
     await click("#reader [data-close]");
     await p.waitForFunction(() => !history.state?.reading);
+    // Opened three times so far, by the same reader. Shown from a hundred.
+    const views = await (await p.request.get(host + "/api/views")).json();
+    assert.equal(views.s0, 1);
+    assert.equal(await p.locator(".views").count(), 0);
+    const popular = await b.newPage();
+    await popular.route("**/api/views", (route) =>
+      route.fulfill({ json: { s0: 100, s1: 99 } }),
+    );
+    await popular.goto(host);
+    await popular.waitForSelector(".views");
+    assert.deepEqual(await popular.locator(".views").allInnerTexts(), [
+      "조회 100",
+    ]);
+    await popular.close();
     await click(".entry .bookmark");
     await click('a[href="#home"]');
     await p.waitForFunction(
@@ -153,15 +177,28 @@ const { chromium } = require("playwright-core"),
     await p.selectOption("#theme", "light");
     const name = "test" + Date.now(),
       password = "example-test-1234";
+    await click("#account");
+    const field = await p.locator("#panel [name=name]").boundingBox();
+    await p.mouse.move(field.x + 20, field.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(10, 10);
+    await p.mouse.up();
+    assert.ok(await p.isVisible("#panel"), "Drag out of a field keeps login");
+    await p.mouse.click(10, 10);
+    await p.waitForSelector("#panel", { state: "hidden" });
     await click("#publish");
     await btn("회원가입");
     await fill("#panel input[name=name]", name);
     await fill("[name=password]", password);
-    await p.check("#panel input[type=checkbox]");
+    for (const box of await p.locator("#panel input[type=checkbox]").all())
+      await box.check();
     await btn("회원가입");
     await p.waitForSelector("#panel code");
     const code = await p.innerText("#panel code");
     assert.equal(code.length, 32);
+    await p.mouse.click(10, 10);
+    await p.waitForTimeout(300);
+    assert.ok(await p.isVisible("#panel"), "Recovery code stays open");
     await btn("보관했어요");
     const pdfPage = await b.newPage();
     await pdfPage.setContent(
@@ -189,6 +226,7 @@ const { chromium } = require("playwright-core"),
     await fill("[name=author]", name);
     await p.setInputFiles("#photo", "tests/fixtures/cover.webp");
     await p.check("#rights");
+    await p.check("#license");
     await p.waitForTimeout(300);
     await p.screenshot({ path: "work/editor.png" });
     await btn("무료로 출판하기");
@@ -207,6 +245,17 @@ const { chromium } = require("playwright-core"),
       timeout: 4000,
     });
     assert.equal(await otherDevice.innerText("#subscribedAuthors a"), name);
+    assert.ok(
+      await otherDevice
+        .locator("#account span")
+        .evaluate(
+          (e) =>
+            (e.textContent = "gypq") &&
+            e.clientHeight > 0 &&
+            e.scrollHeight <= e.clientHeight,
+        ),
+      "account name clips descenders",
+    );
     await otherDevice.close();
     await btn("소개 수정");
     await fill("[name=bio]", "오늘도 한 문장.");
@@ -224,7 +273,6 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#search input"), name);
     await click(".card");
     await p.waitForSelector("article p");
-    await click('[data-columns="1"]');
     await click("#next");
     assert.match(await p.innerText("#reader small"), /^2 /);
     await click("article");
@@ -272,6 +320,10 @@ const { chromium } = require("playwright-core"),
     await fill("[name=password]", password + "1");
     await btn("계정과 출판물 영구 삭제");
     await p.waitForSelector("#account[aria-label=로그인]");
+    await p
+      .getByRole("link", { name: "AI에서 읽고 쓰기", exact: true })
+      .click();
+    await p.waitForSelector("#address:has-text('" + host + "/mcp')");
     assert.deepEqual(errors, []);
     console.log("browser OK");
   } catch (e) {

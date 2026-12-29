@@ -1,5 +1,7 @@
 import { bookMotion } from "./motion.js";
 import { buildIndex, rank, homeFeed } from "./recommend.js";
+import { isBlank, pictureOf, shuffle } from "./passages.js";
+import { createShorts } from "./shorts.js";
 import { feedItem, view, pages as headings, intro } from "./feed.js";
 import { originals } from "./originals.js";
 const $ = (s) => document.querySelector(s),
@@ -17,6 +19,13 @@ const paths = {
   spark:
     "M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z M20 2v5 M17.5 4.5h5",
 
+  shorts: "M4 7.5h16v9H4z M7 3.5h10 M7 20.5h10",
+  share:
+    "M12 15V4 M7.5 8.5 12 4l4.5 4.5 M5 13.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4.5",
+  more: "M12 5.5v.01 M12 12v.01 M12 18.5v.01",
+  back: "M20 12H4 M10 6l-6 6 6 6",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   pen: "M14 5l5 5M3 21l5-1L21 7q2-2-4-5L4 15z",
   save: "M5 3h14v18l-7-5-7 5z",
@@ -48,6 +57,7 @@ const genres = ["전체", "소설", "에세이", "인문", "자기계발", "여�
   article = $("article"),
   toc = $("#toc");
 let books = [],
+  views = {},
   genre = "전체",
   current,
   part,
@@ -210,7 +220,7 @@ async function renderProfile() {
     return;
   }
   const { author, tile } = works[0];
-  document.title = author + " 작가 · 여백";
+  document.title = author + " 작가 · 글타래";
   const avatar = el("span", Array.from(author)[0], "monogram");
   avatar.ariaHidden = "true";
   avatar.style.setProperty("--hue", parseInt(id.slice(-1), 16) * 43 + 150);
@@ -225,7 +235,7 @@ async function renderProfile() {
         "  /  출간작 " +
         works.length +
         "권" +
-        (tile !== undefined ? "  /  여백 가상 작가" : ""),
+        (tile !== undefined ? "  /  AI 창작 · 가상 작가" : ""),
       "authorMeta",
     ),
   );
@@ -300,9 +310,108 @@ function authorList(all, visible) {
   bar.hidden = !seen.size;
 }
 
+async function originalSections(b) {
+  const { default: manuscript } = await import(`./books/${b.id}.js`);
+  const sections = manuscript.trim().split(/^# /m).slice(1);
+  if (sections.length !== b.count) throw Error();
+  return sections;
+}
+const bodyOf = (section) => section.slice(section.indexOf("\n") + 1);
+const inProgress = (b) => {
+  const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
+  return n + f > 0;
+};
+let shown;
+const shorts = createShorts($("#shorts"), {
+  el,
+  async load(b, n) {
+    if (b.tile !== undefined) return bodyOf((await originalSections(b))[n]);
+    const res = await fetch("/data/" + b.id + "/" + n + ".txt");
+    // Skip a book that was withdrawn after the catalog was loaded.
+    if (res.status === 404) return "";
+    if (!res.ok) throw Error();
+    return res.text();
+  },
+  // Personal picks first, then unread books, then the rest.
+  order() {
+    const all = [...books, ...originals];
+    const picks = recommendations(all).map(({ book }) => book);
+    const rest = shuffle(all.filter((b) => !picks.includes(b)));
+    return [
+      ...picks,
+      ...rest.filter((b) => !ls[b.id]),
+      ...rest.filter((b) => ls[b.id]),
+    ];
+  },
+  inProgress,
+  // Never move the bookmark of a book the reader is in the middle of.
+  read({ book, part, at }) {
+    openBook(book, false, inProgress(book) ? null : { part, at });
+  },
+  moved(n, item) {
+    $("[data-step='-1']").disabled = !n;
+    shown = item;
+    for (const btn of document.querySelectorAll(".shortAction"))
+      btn.disabled = !item;
+    if (!item) return;
+    for (const btn of document.querySelectorAll("[data-short=save]")) {
+      mark(btn, item.book);
+      const label = saved.has(item.book.id) ? "저장 취소" : "저장하기";
+      btn.setAttribute("aria-label", label);
+      if (btn.closest("#shortsMenu")) btn.append(el("span", label));
+      else btn.title = label;
+    }
+  },
+  missing: () => note("링크의 대목을 찾지 못해 다른 대목을 보여 드려요."),
+});
+async function sharePassage({ book, part, at }) {
+  const url = `${location.origin}/#shorts/${book.id}/${part}/${at}`;
+  // Phones have a share sheet. Elsewhere a copied link is quicker.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      return await navigator.share({ title: book.title, url });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    note("이 대목의 링크를 복사했어요.");
+  } catch {
+    dialog("대목 링크", el("code", url));
+  }
+}
+for (const btn of document.querySelectorAll("[data-short=share]"))
+  btn.onclick = () => sharePassage(shown);
+// Close first: saving redraws the button that was tapped.
+$("#shortsMenu").addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest("button")) $("#shortsMenu").hidePopover();
+  },
+  true,
+);
+// Phones hide the tabs here, so shorts needs its own way out.
+let cameFromFeed = false;
+$("#shortsBack").onclick = () => {
+  if (cameFromFeed) history.back();
+  else location.hash = "home";
+};
+for (const btn of document.querySelectorAll("[data-step]"))
+  btn.onclick = () => shorts.go(+btn.dataset.step);
+document.addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key];
+  if (!step || view() !== "shorts" || document.querySelector("dialog[open]"))
+    return;
+  if (e.target.matches("input, select, textarea")) return;
+  e.preventDefault();
+  shorts.go(step);
+});
+
 function render() {
   const mode = view();
   if (mode !== previousMode) {
+    if (mode === "shorts") cameFromFeed = previousMode !== undefined;
     if (mode === "author") {
       beforeProfile = {
         genre,
@@ -325,6 +434,16 @@ function render() {
     if (a.hash === "#" + mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  const shortsMode = mode === "shorts";
+  document.documentElement.classList.toggle("shortsView", shortsMode);
+  $("#shortsPage").hidden = !shortsMode;
+  $("#catalog").hidden = shortsMode;
+  if (shortsMode) {
+    readingOrder = [];
+    if (catalogReady) shorts.show(location.hash.slice("#shorts/".length));
+    shorts.update();
+    return;
+  }
   const heading = $("#feedTitle");
   const authorPage = mode === "author";
   $("#catalog").classList.toggle("authorView", authorPage);
@@ -389,6 +508,7 @@ function render() {
         ls,
         clearHistory,
         reason: reasons.get(b.id),
+        views: views[b.id],
       }),
     ),
   );
@@ -437,6 +557,7 @@ search.onkeydown = (e) => {
 };
 search.oninput = () => {
   limit = 36;
+  if (view() === "shorts") history.pushState(null, "", "#home");
   render();
 };
 document.querySelectorAll("nav a, aside a,.imprint").forEach(
@@ -467,19 +588,17 @@ function resumeReader(id) {
   else history.replaceState(null, "");
 }
 const motion = bookMotion(reader, article);
-async function openBook(b, restoring = false, source) {
+async function openBook(b, restoring = false, passage = null, source) {
   const req = ++opening;
   preload = null;
   if (b.tile !== undefined) {
     try {
-      const { default: manuscript } = await import(`./books/${b.id}.js`);
-      const sections = manuscript.trim().split(/^# /m).slice(1);
+      const sections = await originalSections(b);
       const toc = sections.map((section, i) => [section.split("\n", 1)[0], i]);
-      if (sections.length !== b.count) throw Error();
       b = {
         ...b,
         toc,
-        sections: sections.map((s) => s.slice(s.indexOf("\n") + 1)),
+        sections: sections.map(bodyOf),
       };
     } catch {
       if (req !== opening) return;
@@ -498,13 +617,17 @@ async function openBook(b, restoring = false, source) {
     }
   }
   if (req !== opening) return;
+  // A missed view must not get in the way of reading.
+  api("view", { id: b.id })
+    .then((reply) => (views[b.id] = reply.views))
+    .catch(() => {});
   $("#report").hidden = b.tile !== undefined;
   $("#reader").setAttribute("aria-label", b.title + " 읽기");
 
   if (!restoring) history.pushState({ reading: b.id }, "");
   current = b;
   setQuiet(false);
-  setColumns(localStorage.readerColumns === "1" ? 1 : 2);
+  setColumns();
   const cover = motion.select(source);
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
@@ -515,10 +638,14 @@ async function openBook(b, restoring = false, source) {
   $("#next").disabled = $("#prev").disabled = true;
   article.style.fontSize = (ls.font || 19) + "px";
   const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
-  loadPart(n, f, { cover });
+  if (passage) loadPart(passage.part, 0, { paragraph: passage.at });
+  else loadPart(n, f, { cover });
 }
 let columns, stride, position, readingAnchor;
-function setColumns(count) {
+// Two pages need a wide screen, as in the apps. The saved choice stays as it is.
+const wide = matchMedia("(min-width: 760px)");
+function setColumns() {
+  const count = wide.matches && localStorage.readerColumns !== "1" ? 2 : 1;
   columns = count;
   reader.dataset.columns = String(count);
   for (const button of document.querySelectorAll("#viewMode button"))
@@ -531,6 +658,7 @@ function setQuiet(on) {
     if (!node.matches(".paper")) node.inert = on;
 }
 function layout(f = 0, anchor) {
+  article.style.setProperty("--page", article.clientHeight + "px");
   const rect = article.getBoundingClientRect();
   stride =
     (rect.width + parseFloat(getComputedStyle(article).columnGap)) / columns;
@@ -602,7 +730,7 @@ function reflow(change) {
 for (const button of document.querySelectorAll("#viewMode button"))
   button.onclick = () => {
     localStorage.readerColumns = button.dataset.columns;
-    reflow(() => setColumns(+button.dataset.columns));
+    reflow(setColumns);
   };
 let preload;
 function fetchPart(b, n) {
@@ -611,7 +739,19 @@ function fetchPart(b, n) {
     return r.text();
   });
 }
-async function loadPart(n, f = 0, { cover, turn } = {}) {
+// Its size is known before it arrives, so pages don't move while reading.
+function figure(b, { n, width, height, alt }) {
+  const img = Object.assign(new Image(width, height), {
+    alt,
+    draggable: false,
+    src: `/data/${b.id}/${n}.jpg`,
+  });
+  img.style.setProperty("--ratio", width / height);
+  const box = el("figure");
+  box.append(img);
+  return box;
+}
+async function loadPart(n, f = 0, { paragraph, cover, turn } = {}) {
   const id = ++token,
     b = current;
   try {
@@ -629,8 +769,27 @@ async function loadPart(n, f = 0, { cover, turn } = {}) {
     if (n === 0 && b.description)
       article.append(el("p", b.description, "intro"));
     if (start === n) article.append(el("h2", name));
-    for (const l of txt.split("\n")) if (l) article.append(el("p", l));
-    layout(f);
+    let gap = false;
+    for (const l of txt.split("\n")) {
+      if (isBlank(l)) {
+        gap = true;
+        continue;
+      }
+      if (gap)
+        article.querySelector("p:not(.intro):last-child")?.classList.add("gap");
+      gap = false;
+      const picture = pictureOf(l);
+      article.append(picture ? figure(b, picture) : el("p", l));
+    }
+    const text = article.querySelectorAll("p:not(.intro), figure")[paragraph]
+      ?.firstChild;
+    let anchor;
+    if (text) {
+      anchor = document.createRange();
+      anchor.setStart(text, 0);
+      anchor.setEnd(text, 1);
+    }
+    layout(f, anchor);
     motion.play({ cover, before, backwards: turn < 0 });
     preload =
       !b.sections && n + 1 < b.count
@@ -747,8 +906,7 @@ for (const [k, v] of [
     });
   };
 window.onresize = () => {
-  motion.stop();
-  if (reader.open && pages) layout(position, readingAnchor);
+  if (reader.open) reflow(setColumns);
 };
 reader.addEventListener("click", (event) => {
   if (event.target === reader && reader.classList.contains("quiet"))
@@ -798,7 +956,7 @@ async function upload(file) {
     );
     if (n !== seq) return;
     draft = d;
-    status.textContent = file.name;
+    status.textContent = [file.name, d.notice].filter(Boolean).join(" · ");
     form.elements.title.value = file.name.replace(/\.[^.]+$/, "");
     drop.querySelector("strong").textContent = "원고 교체";
     $("#preview").textContent = d.toc.join("\n") + "\n\n" + d.preview;
@@ -858,6 +1016,7 @@ form.onsubmit = async (e) => {
       id: editing?.id || draft.id,
       cover: picture,
       rights: $("#rights").checked,
+      license: $("#license").checked,
     };
     for (const k of ["title", "genre", "author", "description"])
       v[k] = form.elements[k].value;
@@ -910,6 +1069,12 @@ function flush() {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) flush();
 });
+function askRights(on) {
+  for (const box of [$("#rights"), $("#license")]) {
+    box.required = on;
+    box.parentElement.hidden = !on;
+  }
+}
 function resetEditor() {
   editing = null;
   seq++;
@@ -925,14 +1090,14 @@ function resetEditor() {
   $("#editor h2").textContent = "글 올리기";
   $("fieldset button").textContent = "무료로 출판하기";
   $("details").hidden = false;
-  $("#rights").required = true;
-  $(".rights").hidden = false;
+  askRights(true);
 }
 const panel = $("#panel"),
   content = $("#panelBody");
 function dialog(title, ...nodes) {
   $("#panelTitle").textContent = title;
   content.replaceChildren(...nodes);
+  panel.setAttribute("closedby", "any");
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   content.querySelector("input,textarea,button")?.focus();
@@ -1000,19 +1165,47 @@ function submitForm(label, fn, danger = false) {
   };
   return f;
 }
+// A new tab keeps what was typed in the form.
+function docLink(text, href) {
+  const a = el("a", text);
+  a.href = href;
+  a.target = "_blank";
+  return a;
+}
+const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("ko");
+function appeal(b) {
+  const f = submitForm("다시 공개 요청", async (data) => {
+    await api("appeal", { ...data, id: b.id });
+    await account();
+    note("요청을 접수했어요.");
+  });
+  f.prepend(
+    input("reason", "이 글을 공개할 권리가 있는 이유 · 500자 이내", "textarea"),
+  );
+  dialog(
+    "《" + b.title + "》 다시 공개 요청",
+    el(
+      "p",
+      "등록증이나 계약서 같은 자료는 문의처로 보내 주세요. 처리 순서와 기한은 안내에서 볼 수 있어요.",
+    ),
+    docLink("권리 침해 신고와 이의 제기 안내", "/copyright.html#appeal"),
+    f,
+    button("취소", account),
+  );
+}
 function auth(mode = "login", publish = false) {
   const login = mode === "login",
     signup = mode === "signup",
     title = login ? "로그인" : signup ? "회원가입" : "비밀번호 재설정";
   const f = submitForm(title, async (data) => {
-    const result = await api(mode, data);
+    const result = await api(mode, signup ? { ...data, agreed: true } : data);
     await identify();
     const done = () => {
       panel.close();
       if (publish) editor.showModal();
       else note("로그인했어요.");
     };
-    if (result.recovery)
+    if (result.recovery) {
       dialog(
         "복구 코드를 보관하세요",
         el(
@@ -1026,7 +1219,9 @@ function auth(mode = "login", publish = false) {
         }),
         button("보관했어요", done, "primary"),
       );
-    else done();
+      // The code is shown only once, so a stray outside click must not close it.
+      panel.setAttribute("closedby", "closerequest");
+    } else done();
   });
   const name = input(
     "name",
@@ -1045,18 +1240,26 @@ function auth(mode = "login", publish = false) {
     ),
   );
   if (signup) {
-    const consent = el("label", "", "rights"),
-      box = el("input", "");
-    box.type = "checkbox";
-    box.required = true;
-    consent.append(box, " 이용 안내와 개인정보 처리 내용을 확인했어요.");
+    const consent = (...text) => {
+      const label = el("label", "", "rights"),
+        box = el("input", "");
+      box.type = "checkbox";
+      box.required = true;
+      const line = el("span", "");
+      line.append(...text);
+      label.append(box, line);
+      return label;
+    };
+    const privacy = el("p", "");
+    privacy.append(
+      "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. ",
+      docLink("개인정보 처리방침", "/privacy.html"),
+      "에서 자세히 볼 수 있어요.",
+    );
     f.lastChild.before(
-      button(
-        "이용 안내 및 개인정보",
-        () => policy(() => auth(mode, publish)),
-        "ghost",
-      ),
-      consent,
+      consent("만 14세 이상이에요."),
+      consent(docLink("이용약관", "/terms.html"), "에 동의해요."),
+      privacy,
     );
   }
   dialog(
@@ -1128,7 +1331,9 @@ function deleteAccount() {
 }
 async function account() {
   if (!me.name) return auth();
-  const mine = await api("mine");
+  const [mine, reports, connections] = await Promise.all(
+    ["mine", "reports", "connections"].map((path) => api(path)),
+  );
   const nodes = mine.map((b) => {
     const card = el("section", "", "manage"),
       actions = el("div", "", "ds-row");
@@ -1142,8 +1347,7 @@ async function account() {
         $("#editor h2").textContent = "글 정보 수정";
         $("fieldset button").textContent = "변경 사항 저장";
         $("details").hidden = true;
-        $("#rights").required = false;
-        $(".rights").hidden = true;
+        askRights(false);
         for (const k of ["title", "author", "description", "genre"])
           form.elements[k].value = b[k];
         if (b.image) {
@@ -1178,6 +1382,8 @@ async function account() {
         "ghost",
       ),
     );
+    if (!b.visible && !b.appealed)
+      actions.prepend(button("다시 공개 요청", () => appeal(b)));
     if (b.visible) {
       const link = el("a", b.author + " 프로필", "profileLink");
       link.href = "#author/" + b.authorId;
@@ -1187,6 +1393,17 @@ async function account() {
     card.append(
       el("strong", b.title),
       el("small", b.visible ? " · 공개 중" : " · 공개 중지"),
+      ...(b.hidden
+        ? [el("p", day(b.hiddenAt) + "부터 공개 중지 · 사유: " + b.hidden)]
+        : []),
+      ...(b.appealed
+        ? [
+            el(
+              "p",
+              day(b.appealed) + "에 다시 공개를 요청했어요. 검토 중이에요.",
+            ),
+          ]
+        : []),
       actions,
     );
     return card;
@@ -1195,6 +1412,40 @@ async function account() {
     me.name,
     el("strong", "출판한 책 " + mine.length + "권"),
     ...nodes,
+    ...(reports.length ? [el("strong", "내가 신고한 글")] : []),
+    ...reports.map((r) =>
+      el(
+        "p",
+        "《" +
+          r.title +
+          "》 · " +
+          day(r.created) +
+          " 신고 · " +
+          (!r.closed
+            ? "검토 중"
+            : r.visible
+              ? "검토 후 공개 유지"
+              : "공개 중지"),
+      ),
+    ),
+    ...(connections.length ? [el("strong", "글을 올릴 수 있는 AI 앱")] : []),
+    ...connections.map((c) => {
+      const card = el("section", "", "manage"),
+        row = el("div", "", "ds-row");
+      row.append(
+        button("연결 끊기", async () => {
+          await api("disconnect", { id: c.id });
+          await account();
+          note("연결을 끊었어요.");
+        }),
+      );
+      card.append(
+        el("strong", c.name || c.host),
+        el("p", c.host + " · " + day(c.created) + "에 연결"),
+        row,
+      );
+      return card;
+    }),
     button(
       "새 글 올리기",
       () => {
@@ -1227,9 +1478,9 @@ async function admin() {
     ...reports.map((r) => {
       const card = el("section", "", "manage"),
         row = el("div", "", "ds-row");
-      const decide = (label, decision) =>
+      const decide = (label, decision, reason) =>
         button(label, async () => {
-          await api("moderate", { id: r.book, decision });
+          await api("moderate", { id: r.book, decision, reason });
           await refresh();
           await admin();
         });
@@ -1244,9 +1495,32 @@ async function admin() {
             "ghost",
           ),
         );
-        row.append(decide("공개 중지", "hide"), decide("신고 종결", "dismiss"));
+        row.append(
+          button("공개 중지", () =>
+            dialog(
+              "《" + r.title + "》 공개 중지",
+              el("p", "사유를 고르면 작가의 계정 화면에 표시돼요."),
+              decide("저작권 침해", "hide", "저작권 침해 신고"),
+              decide(
+                "명예훼손·사생활 침해",
+                "hide",
+                "명예훼손·사생활 침해 신고",
+              ),
+              decide("금지된 내용", "hide", "금지된 내용"),
+              button("취소", admin, "ghost"),
+            ),
+          ),
+          decide("신고 종결", "dismiss"),
+        );
       } else row.append(decide("다시 공개", "restore"));
-      card.append(el("strong", r.title), el("p", r.reason), row);
+      card.append(
+        el("strong", r.title),
+        el("p", (r.created ? day(r.created) + " 신고 · " : "") + r.reason),
+        ...(r.appeal
+          ? [el("p", day(r.appealed) + " 다시 공개 요청 · " + r.appeal)]
+          : []),
+        row,
+      );
       return card;
     }),
   );
@@ -1265,7 +1539,11 @@ $("#report").onclick = () => {
   f.prepend(input("reason", "신고 사유 · 500자 이내", "textarea"));
   dialog(
     "《" + current.title + "》 신고",
-    el("p", "저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요."),
+    el(
+      "p",
+      "저작권 침해나 유해한 내용을 알려 주세요. 개인정보는 적지 마세요. 처리 결과는 계정 화면에 표시돼요.",
+    ),
+    docLink("신고 처리 절차 보기", "/copyright.html"),
     f,
   );
 };
@@ -1278,32 +1556,14 @@ $("#share").onclick = async () => {
     dialog("책 링크", el("code", link));
   }
 };
-function policy(back) {
-  dialog(
-    "이용 안내 및 개인정보",
-    ...(me.contact ? [el("p", "운영 및 권리 침해 문의 · " + me.contact)] : []),
-    el("strong", "무료로 읽고 출판하기"),
-    el(
-      "p",
-      "출판 권한이 있는 글과 표지만 등록하세요. 저작권은 창작자에게 있습니다. 기본 수록작 9편은 여백을 위해 만든 AI 창작물이며 작가명은 가상 필명입니다. 필명과 작가 소개, 공개한 책은 누구나 볼 수 있어요. 같은 계정에서 같은 필명으로 낸 책은 한 프로필에 모입니다. 출판한 책은 계정에서 수정하거나 삭제할 수 있습니다. 권리 침해나 유해 콘텐츠는 독서 화면에서 신고하세요. 검토 후 공개가 중지될 수 있습니다.",
-    ),
-    el("strong", "저장하는 정보"),
-    el(
-      "p",
-      "로그인 없이 읽으면 저장함, 구독, 열람과 완독 기록은 이 브라우저에 저장됩니다. 가입하면 아이디, 비밀번호와 복구 코드의 해시, 저장함, 구독, 열람과 완독 기록, 출판물과 신고 내용을 서버에 보관합니다. 추천에는 이 기기 또는 로그인한 계정의 독서 기록, 저장함과 구독 정보를 사용합니다. 읽은 기록에서 삭제하면 해당 열람 정보는 추천에서도 제외됩니다. 세션 쿠키는 30일간 유지됩니다. 최근 4주 동안의 주별 활동 여부로 재방문을 집계합니다.",
-    ),
-    el(
-      "p",
-      "원고를 선택하면 서버로 전송됩니다. 미출판 원고는 새 원고로 교체하거나 24시간이 지나면 정리합니다. 탈퇴하면 계정과 관련 데이터를 운영 저장소에서 삭제합니다. 운영 백업은 7일이 지난 후 다음 정기 백업 때 정리합니다. 복구 코드가 없으면 비밀번호를 재설정할 수 없습니다.",
-    ),
-    button("확인", back || (() => panel.close()), "primary"),
-  );
-}
-$("#policy").onclick = () => policy();
 $("#theme").value = localStorage.getItem("ds-theme") || "";
 $("#theme").onchange = (e) => ds.setTheme(e.target.value);
 async function refresh() {
-  books = await api("books");
+  // The feed works without the counts.
+  [books, views] = await Promise.all([
+    api("books"),
+    api("views").catch(() => views),
+  ]);
   index = null;
   const initial = !catalogReady;
   catalogReady = true;
@@ -1338,5 +1598,7 @@ try {
   if (history.state?.reading) resumeReader(history.state.reading);
   else await route();
 } catch {
-  note("여백에 연결하지 못했어요. 새로고침해 주세요.");
+  // The bundled books still work without the catalog.
+  if (view() === "shorts") shorts.show();
+  note("글타래에 연결하지 못했어요. 새로고침해 주세요.");
 }

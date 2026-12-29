@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="87dp"
+    android:height="23dp"
+    android:viewportWidth="265"
+    android:viewportHeight="70">
+    <group>
+        <path
+            android:pathData="M5 5H71.5A7.5 7.5 0 0 1 71.5 20H5M5 35H71.5A7.5 7.5 0 0 1 71.5 50H12.5A7.5 7.5 0 0 0 12.5 65H79"
+            android:strokeWidth="10"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M140 5H113A15 15 0 0 0 98 20V50A15 15 0 0 0 113 65H140M98 35H140"
+            android:strokeWidth="10"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M157 5V65M157 35H172"
+            android:strokeWidth="10"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M183 5H210A15 15 0 0 1 210 35H198A15 15 0 0 0 198 65H225"
+            android:strokeWidth="10"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M242 5V65M260 5V65M242 35H260"
+            android:strokeWidth="10"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

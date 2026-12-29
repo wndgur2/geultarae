@@ -3,11 +3,13 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>여백 — 누구나 책을 내고 읽는 곳</title
+  /><title>글타래 — 누구나 책을 내고 읽는 곳</title
   ><meta
     name="description"
     content="첫 문장으로 책을 만나고, 내 원고를 한 권의 전자책으로 펴내세요. 출판도 독서도 무료예요."
-  /><link rel="icon" href="/mark.svg" /><link
+  /><link rel="canonical" href="https://geultarae.sam-lee.cloud/" />
+  <script src="/move.js"></script>
+  <link rel="icon" href="/mark.svg" /><link
     rel="stylesheet"
     href="/ikki/ds.min.css"
   />
@@ -17,24 +19,29 @@
     rel="stylesheet"
     href="/feed.css"
   />
+  <link rel="stylesheet" href="/shorts.css" />
   <header>
     <nav>
-      <a class="brand" href="#home" aria-label="여백 홈"
+      <a class="brand" href="#home" aria-label="글타래 홈"
         ><svg
           xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 107 45"
-          fill="currentColor"
+          viewBox="0 0 265 70"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="10"
+          stroke-linecap="round"
+          stroke-linejoin="round"
           aria-hidden="true"
         >
           <path
-            fill-rule="evenodd"
-            d="M14 4C5.5 4 1 11.5 1 21S5.5 38 14 38C20.6 38 24.6 33.8 26.2 27.8H33V43H41V1H33V13.5H26C24.2 7.6 20.2 4 14 4ZM14 11C17.4 11 19.3 14.8 19.3 21S17.4 31 14 31S8.7 27.2 8.7 21S10.6 11 14 11ZM27 19H33V22.4H27Z"
+            d="M5 5H71.5A7.5 7.5 0 0 1 71.5 20H5M5 35H71.5A7.5 7.5 0 0 1 71.5 50H12.5A7.5 7.5 0 0 0 12.5 65H79"
           />
           <path
-            fill-rule="evenodd"
-            d="M47 2H54V8H61V2H68V24H47ZM54 14V18H61V14ZM71 1H78V10H81V1H88V25H81V16H78V25H71ZM50 28H88V44H80V34H50Z"
+            d="M140 5H113A15 15 0 0 0 98 20V50A15 15 0 0 0 113 65H140M98 35H140M157 5V65M157 35H172"
           />
-          <path fill="#f25b37" d="M96 30H106L102 43L98 39L92 43Z" /></svg
+          <path
+            d="M183 5H210A15 15 0 0 1 210 35H198A15 15 0 0 0 198 65H225M242 5V65M260 5V65M242 35H260"
+          /></svg
       ></a>
       <label id="search"
         ><i data-icon="search"></i
@@ -67,12 +74,50 @@
   </header>
   <aside aria-label="피드 탐색">
     <a href="#home"><i data-icon="home"></i>홈</a>
+    <a href="#shorts"><i data-icon="shorts"></i>쇼츠</a>
     <a href="#new"><i data-icon="spark"></i>최신</a>
     <a href="#following"><i data-icon="follow"></i>구독</a>
     <a href="#history"><i data-icon="history"></i>읽은 기록</a>
     <a href="#library"><i data-icon="save"></i>저장함</a>
   </aside>
   <main>
+    <section id="shortsPage" aria-label="쇼츠" hidden>
+      <div id="shorts" tabindex="0" aria-label="책 속 대목"></div>
+      <button id="shortsBack" aria-label="쇼츠 나가기">
+        <i data-icon="back"></i>
+      </button>
+      <button
+        id="shortsMore"
+        class="shortAction"
+        aria-label="더 보기"
+        popovertarget="shortsMenu"
+      >
+        <i data-icon="more"></i>
+      </button>
+      <div id="shortsMenu" popover aria-label="대목 메뉴">
+        <button class="shortAction" data-short="save"></button>
+        <button class="shortAction" data-short="share">
+          <i data-icon="share"></i><span>공유하기</span>
+        </button>
+      </div>
+      <div class="shortsMove">
+        <button aria-label="이전 대목" data-step="-1">
+          <i data-icon="up"></i></button
+        ><button aria-label="다음 대목" data-step="1">
+          <i data-icon="down"></i>
+        </button>
+        <hr />
+        <button class="shortAction" data-short="save"></button
+        ><button
+          class="shortAction"
+          data-short="share"
+          aria-label="이 대목 공유하기"
+          title="공유하기"
+        >
+          <i data-icon="share"></i>
+        </button>
+      </div>
+    </section>
     <section id="catalog">
       <section id="authorPage" aria-label="작가 프로필" hidden></section>
       <div class="filters">
@@ -138,6 +183,13 @@
         <label class="rights"
           ><input id="rights" type="checkbox" required /> 이 원고와 표지를
           무료로 공개할 권리가 있습니다.</label
+        ><label class="rights"
+          ><input id="license" type="checkbox" required /><span
+            >글타래가 이 글을 서비스 안에서 보여 주고, 일부를 쇼츠와 추천에
+            발췌하고, 독자가 연결한 Claude 같은 AI 서비스에 전달하는 데
+            동의합니다. 저작권은 저에게 남습니다.
+            <a href="/terms.html#license" target="_blank">이용약관</a></span
+          ></label
         ><button class="primary ds-btn ds-btn--primary">무료로 출판하기</button>
       </fieldset>
     </form>
@@ -200,24 +252,31 @@
   </dialog>
 
   <footer>
-    <a class="imprint" href="#home" aria-label="여백 홈"
+    <a class="imprint" href="#home" aria-label="글타래 홈"
       ><svg
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 107 45"
-        fill="currentColor"
+        viewBox="0 0 265 70"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="10"
+        stroke-linecap="round"
+        stroke-linejoin="round"
         aria-hidden="true"
       >
         <path
-          fill-rule="evenodd"
-          d="M14 4C5.5 4 1 11.5 1 21S5.5 38 14 38C20.6 38 24.6 33.8 26.2 27.8H33V43H41V1H33V13.5H26C24.2 7.6 20.2 4 14 4ZM14 11C17.4 11 19.3 14.8 19.3 21S17.4 31 14 31S8.7 27.2 8.7 21S10.6 11 14 11ZM27 19H33V22.4H27Z"
+          d="M5 5H71.5A7.5 7.5 0 0 1 71.5 20H5M5 35H71.5A7.5 7.5 0 0 1 71.5 50H12.5A7.5 7.5 0 0 0 12.5 65H79"
         />
         <path
-          fill-rule="evenodd"
-          d="M47 2H54V8H61V2H68V24H47ZM54 14V18H61V14ZM71 1H78V10H81V1H88V25H81V16H78V25H71ZM50 28H88V44H80V34H50Z"
+          d="M140 5H113A15 15 0 0 0 98 20V50A15 15 0 0 0 113 65H140M98 35H140M157 5V65M157 35H172"
         />
-        <path fill="#f25b37" d="M96 30H106L102 43L98 39L92 43Z" /></svg></a
+        <path
+          d="M183 5H210A15 15 0 0 1 210 35H198A15 15 0 0 0 198 65H225M242 5V65M260 5V65M242 35H260"
+        /></svg></a
     ><span class="motto">누구나 쓰고 읽는 곳</span
-    ><button id="policy">이용 안내 및 개인정보</button
+    ><a href="/connect.html">AI에서 읽고 쓰기</a
+    ><a href="/terms.html">이용약관</a
+    ><a href="/privacy.html"><strong>개인정보 처리방침</strong></a
+    ><a href="/copyright.html">권리 침해 신고</a
     ><label
       >화면
       <select id="theme">

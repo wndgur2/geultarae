@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["engine"]
+
+[profile.release]
+strip = "debuginfo"
+lto = "thin"
+codegen-units = 1

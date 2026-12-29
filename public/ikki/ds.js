@@ -46,13 +46,20 @@
     });
   }
 
-  // closedby="any" (click outside closes) for browsers without it
+  // closedby="any" (click outside closes) for browsers without it.
+  // The press must start outside too, so dragging a text selection out of a field keeps the dialog open.
   if (!("closedBy" in HTMLDialogElement.prototype)) {
-    d.addEventListener("click", (e) => {
+    const outside = (e) => {
       const t = e.target;
-      if (!(t instanceof HTMLDialogElement) || !t.open || t.getAttribute("closedby") !== "any") return;
+      if (!(t instanceof HTMLDialogElement) || !t.open || t.getAttribute("closedby") !== "any") return null;
       const r = t.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom ? t : null;
+    };
+    let pressed = null;
+    d.addEventListener("pointerdown", (e) => { pressed = outside(e); });
+    d.addEventListener("click", (e) => {
+      const t = outside(e);
+      if (t && t === pressed) t.close();
     });
   }
 

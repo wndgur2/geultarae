@@ -2,6 +2,8 @@ FROM rust:1.94-slim-bookworm AS build
 WORKDIR /build
 COPY Cargo.lock Cargo.toml ./
 COPY src/ src/
+COPY vendor/ vendor/
+COPY apps/engine/originals.json apps/engine/
 RUN cargo build --locked --release -j 2
 
 FROM debian:bookworm-slim
