@@ -37,6 +37,18 @@ module.exports = async function checkMotion(p) {
   const back = await leaf.locator(".verso .print-area").textContent();
   assert.ok(back.trim() && back !== oldRight);
   assert.equal(await stack.count(), 1);
+  // Reverse partway through without replacing the surface or skipping a frame.
+  const reversed = await stack.evaluate((stage) => {
+    const tracks = stage.getAnimations({ subtree: true });
+    for (const a of tracks) a.currentTime = 205;
+    document.querySelector("#prev").click();
+    const same =
+      stage.isConnected &&
+      tracks.every((a) => a.playbackRate < 0 && a.currentTime === 205);
+    document.querySelector("#next").click();
+    return same && stage.isConnected && tracks.every((a) => a.playbackRate > 0);
+  });
+  assert.ok(reversed);
   await p.evaluate(() => window.stopWatchingPaper());
   await p.emulateMedia({ reducedMotion: "reduce" });
   await stack.waitFor({ state: "detached" });

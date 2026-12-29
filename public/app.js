@@ -760,7 +760,7 @@ async function loadPart(n, f = 0, { paragraph, cover, turn } = {}) {
       (preload?.id === b.id && preload.n === n ? await preload.text : null) ||
       (await fetchPart(b, n));
     if (id !== token || !reader.open) return;
-    const before = turn ? motion.snapshot() : null;
+    const before = turn ? motion.snapshot(turn) : null;
     part = n;
     $("#next").disabled = false;
     const [name, start] = b.toc.findLast(([, v]) => v <= n);
@@ -829,7 +829,7 @@ toc.onchange = () => {
   loadPart(+toc.value);
 };
 function flip(direction) {
-  const before = motion.snapshot();
+  const before = motion.snapshot(direction);
   showPage(page + direction * columns);
   motion.play({ before, backwards: direction < 0 });
 }
