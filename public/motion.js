@@ -73,11 +73,14 @@ function capture(article, columns) {
     for (const r of rects) {
       const col = Math.round((r.left - box.left) / width);
       if (!faces[col] || !r.height) continue;
-      const copy = block.cloneNode(false);
-      copy.textContent =
-        rects.length === 1
-          ? block.textContent
-          : fragmentText(block, r.left - 1, r.right + 1);
+      const figure = block.tagName === "FIGURE";
+      const copy = block.cloneNode(figure);
+      if (figure) copy.style.setProperty("--page", px(box.height));
+      else
+        copy.textContent =
+          rects.length === 1
+            ? block.textContent
+            : fragmentText(block, r.left - 1, r.right + 1);
       Object.assign(copy.style, {
         top: px(r.top - box.top),
         height: px(r.height),
@@ -89,26 +92,48 @@ function capture(article, columns) {
   return { faces, width, height, pad, box };
 }
 
-// Integrate tangent angles from the spine to the fore-edge. A flexible sheet
-// trails at its outer edge, then straightens as it settles. All joint paths
-// are sampled once; the compositor interpolates them without a JS frame loop.
-function curl(width, count) {
-  const tracks = Array.from({ length: count }, () => []);
-  for (let frame = 0; frame <= 24; frame++) {
-    const t = frame / 24;
+// Integrate a fixed-length paper strip from the hinge. The hand lifts the
+// lower corner first, then the free edge trails the spine before settling.
+// Sample the geometry once per size, never measure or redraw on a frame tick.
+let lastCurl;
+function curl(width, count, perspective) {
+  if (lastCurl?.width === width && lastCurl.count === count) return lastCurl;
+  const strips = Array.from({ length: count }, () => ({ pose: [], light: [] }));
+  const shadow = [];
+  const step = width / count;
+  for (let frame = 0; frame <= 36; frame++) {
+    const t = frame / 36;
+    const lift = Math.sin(Math.PI * t);
+    const bend = lift * (0.82 - 0.66 * Math.cos(Math.PI * 2 * t) * 0.55);
     let x = 0,
+      y = 0,
       z = 0;
     for (let i = 0; i < count; i++) {
       const u = (i + 0.5) / count;
-      const angle = Math.PI * t + 0.63 * Math.sin(Math.PI * t) * (1 - 2 * u);
-      tracks[i].push({
-        transform: `translate3d(${x}px,0,${z}px) rotateY(${-angle}rad)`,
+      const curlTip = 0.55 * u ** 4 * Math.sin(2 * Math.PI * t) * lift;
+      const angle = Math.PI * t + bend * (0.53 - u) + curlTip;
+      const slope = -0.09 * lift * u ** 1.6;
+      const length = step * Math.cos(slope);
+      const normal = Math.cos(angle);
+      strips[i].pose.push({
+        transform: `translate3d(${x}px,${y}px,${z}px) rotateY(${-angle}rad) skewY(${slope}rad) scaleX(${Math.cos(slope)})`,
       });
-      x += (width / count) * Math.cos(angle);
-      z += (width / count) * Math.sin(angle);
+      // Grazing light varies with the local normal, on both sides of the leaf.
+      strips[i].light.push({
+        opacity: lift * (0.06 + 0.32 * (1 - Math.abs(normal))),
+      });
+      x += length * normal;
+      z += length * Math.sin(angle);
+      y += step * Math.sin(slope);
     }
+    const edge = x / (1 - z / perspective);
+    shadow.push({
+      transform: `translateX(${edge}px) translateX(-50%) scaleX(${0.15 + 1.8 * lift})`,
+      opacity: Math.min(1, 9 * t, 9 * (1 - t)) * (0.82 - 0.52 * lift),
+    });
   }
-  return tracks;
+  lastCurl = { width, count, strips, shadow };
+  return lastCurl;
 }
 
 function surface(parent, content, offset, back = false) {
@@ -121,6 +146,7 @@ function surface(parent, content, offset, back = false) {
   return side;
 }
 
+const camera = (width) => Math.max(1050, width * 4.3);
 function stageFor(paper, shot) {
   const { width, height, pad, faces } = shot;
   const stage = make("book-motion", paper, {
@@ -128,7 +154,8 @@ function stageFor(paper, shot) {
     top: "-16px",
     width: px(width * faces.length),
     height: px(height),
-    perspective: px(Math.max(920, width * 3.7)),
+    perspective: px(camera(width)),
+    perspectiveOrigin: faces.length === 1 ? "0% 50%" : "50% 50%",
   });
   stage.inert = true;
   stage.ariaHidden = "true";
@@ -139,10 +166,10 @@ function turn(stage, before, after, backwards) {
   const { width, faces } = before;
   const spread = faces.length === 2;
   const hinge = spread ? width : 0;
-  const count = width < 300 ? 6 : 9;
+  const count = width < 440 ? 8 : 12;
   const options = {
-    duration: 430,
-    easing: "cubic-bezier(.32,.08,.22,1)",
+    duration: 520,
+    easing: "cubic-bezier(.35,.035,.30,1)",
     fill: "both",
     direction: backwards ? "reverse" : "normal",
   };
@@ -169,19 +196,10 @@ function turn(stage, before, after, backwards) {
     left: px(hinge),
     width: px(width * 0.44),
   });
-  shadow.animate(
-    Array.from({ length: 25 }, (_, i) => {
-      const t = i / 24;
-      return {
-        transform: `translateX(-50%) translateX(${width * Math.cos(Math.PI * t)}px) scaleX(${0.2 + 1.7 * Math.sin(t * Math.PI)})`,
-        opacity: Math.min(1, 6 * t, 6 * (1 - t)) * 0.46,
-      };
-    }),
-    options,
-  );
   const step = width / count;
+  const tracks = curl(width, count, camera(width));
+  shadow.animate(tracks.shadow, options);
   let movement;
-  const tracks = curl(width, count);
   for (let i = 0; i < count; i++) {
     // A subpixel overlap seals antialiasing seams between adjacent strips.
     const w = step + (i === count - 1 ? 0 : 0.7);
@@ -194,20 +212,8 @@ function turn(stage, before, after, backwards) {
       true,
     );
     if (!spread) back.classList.add("show-through");
-    const ink = make("leaf-light", strip);
-    ink.animate(
-      {
-        opacity: [
-          0,
-          0.08 + (0.14 * i) / count,
-          0.22,
-          0.15 * (1 - i / count),
-          0,
-        ],
-      },
-      options,
-    );
-    movement = strip.animate(tracks[i], options);
+    make("leaf-light", strip).animate(tracks.strips[i].light, options);
+    movement = strip.animate(tracks.strips[i].pose, options);
   }
   return movement;
 }
@@ -217,7 +223,7 @@ function unfold(stage, shot, cover) {
   const spread = faces.length === 2;
   const hinge = spread ? width : 0;
   const { rect, clone } = cover;
-  const options = { duration: 780, fill: "both" };
+  const options = { duration: 840, fill: "both" };
   const edge = make("page-stack", stage, { left: px(hinge), width: px(width) });
   edge.animate({ opacity: [0, 1, 1, 0.55, 0] }, options);
   const base = make("book-block", stage, { left: px(hinge), width: px(width) });
@@ -236,7 +242,42 @@ function unfold(stage, shot, cover) {
   clone.style.transformOrigin = "top left";
   clone.style.transform = `scaleY(${height / coverHeight})`;
   front.append(clone);
+  make("cover-glint", front).animate(
+    [
+      { transform: "translateX(-110%)", opacity: 0 },
+      { transform: "translateX(-45%)", opacity: 0.65, offset: 0.31 },
+      { transform: "translateX(95%)", opacity: 0, offset: 0.55 },
+      { transform: "translateX(100%)", opacity: 0 },
+    ],
+    options,
+  );
   const inside = surface(board, spread ? faces[0] : null, 0, true);
+  if (spread) {
+    // The pages beneath the stiff front board fan out a beat later.
+    for (let i = 1; i <= 2; i++) {
+      const leaf = make("fan", stage, { left: px(hinge), width: px(width) });
+      leaf.animate(
+        [
+          { transform: "rotateY(0deg)", opacity: 0 },
+          { transform: "rotateY(0deg)", offset: 0.28 + i * 0.025, opacity: 0 },
+          {
+            transform: "rotateY(-12deg)",
+            offset: 0.37 + i * 0.028,
+            easing: "cubic-bezier(.36,.12,.24,1)",
+            opacity: 1,
+          },
+          {
+            transform: "rotateY(-178deg)",
+            offset: 0.91 + i * 0.035,
+            opacity: 0,
+          },
+          { transform: "rotateY(-180deg)", opacity: 0 },
+        ],
+        options,
+      );
+      stage.insertBefore(leaf, board);
+    }
+  }
   const dx = rect.left - box.left + pad - hinge;
   const dy = rect.top - box.top + 16;
   const lift = Math.min(
@@ -251,15 +292,15 @@ function unfold(stage, shot, cover) {
   stage.animate(
     [
       {
-        transform: `translate(${dx}px,${dy}px) scale(${rect.width / width},${rect.height / height})`,
+        transform: `translate(${dx}px,${dy}px) scale(${rect.width / width},${rect.height / height}) rotateZ(0deg)`,
         easing: liftEase,
       },
       {
-        transform: `translate(${midX}px,${midY}px) scale(${lift},${(lift * coverHeight) / height})`,
+        transform: `translate(${midX}px,${midY}px) scale(${lift},${(lift * coverHeight) / height}) rotateZ(-1.8deg)`,
         offset: 0.32,
         easing: "cubic-bezier(.4,0,.15,1)",
       },
-      { transform: "translate(0,0) scale(1,1)", offset: 0.94 },
+      { transform: "translate(0,0) scale(1,1) rotateZ(0deg)", offset: 0.94 },
     ],
     options,
   );

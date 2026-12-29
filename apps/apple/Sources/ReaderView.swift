@@ -20,6 +20,15 @@ struct ReaderView: View {
   @State private var finished = false
   @State private var reports = false
   @State private var failure: String?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var leaf: Leaf?
+  private struct Leaf: Identifiable {
+    let id = UUID()
+    let pages: Pages
+    let first: Int
+    let step: Int
+    var cover: Book?
+  }
 
   private let gap: CGFloat = 56
   private var columns: Int { spread && area.width >= 820 ? 2 : 1 }
@@ -80,6 +89,18 @@ struct ReaderView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .overlay(alignment: .topLeading) {
+        if let leaf, let volume, !reduceMotion {
+          PaperTurn(book: volume.id, old: leaf.pages, first: leaf.first, step: leaf.step,
+                    cover: leaf.cover, columns: columns, gap: gap)
+            .id(leaf.id)
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .task {
+              try? await Task.sleep(for: .milliseconds(leaf.cover == nil ? 480 : 700))
+              if !Task.isCancelled && self.leaf?.id == leaf.id { self.leaf = nil }
+            }
+        }
+      }
       .contentShape(.rect)
       .onTapGesture { point in
         switch point.x / proxy.size.width {
@@ -235,12 +256,17 @@ struct ReaderView: View {
   private func open(_ book: String, at place: Reading.Place? = nil) async {
     do {
       let volume = try await model.work { try $0.open(id: book) }
+      part = nil
       self.volume = volume
       saved = model.engine.isSaved(id: book)
+      leaf = nil
       if let place {
         await load(place.part, 0, paragraph: Int(place.paragraph))
       } else {
         await load(volume.part, volume.offset)
+        if !reduceMotion, let pages, let cover = model.engine.book(id: book) {
+          leaf = Leaf(pages: pages, first: page, step: 1, cover: cover)
+        }
       }
     } catch {
       failure = error.text
@@ -253,6 +279,9 @@ struct ReaderView: View {
     do {
       let loaded = try await model.work { try $0.part(id: id, part: n) }
       guard volume?.id == id else { return }
+      if let previous = self.pages, !reduceMotion, n != current, self.part != nil {
+        leaf = Leaf(pages: previous, first: page, step: n > current ? 1 : -1)
+      }
       (part, current) = (loaded, n)
       let pages = layout(loaded)
       self.pages = pages
@@ -273,6 +302,7 @@ struct ReaderView: View {
 
   /// Keeps the first visible character in view when the page changes shape.
   private func relayout() {
+    leaf = nil
     guard let part, let pages, area.width > 1, area.height > 1 else { return }
     let first = pages.ranges[page].location
     let changed = layout(part)
@@ -291,6 +321,7 @@ struct ReaderView: View {
     guard let volume, let pages, !finished else { return }
     let target = page + step * columns
     if target >= 0, target < pages.ranges.count {
+      if !reduceMotion { leaf = Leaf(pages: pages, first: page, step: step) }
       show(target)
     } else if step < 0 {
       if current > 0 { Task { await load(current - 1, 1) } }
@@ -413,5 +444,45 @@ struct ReportView: View {
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
     }
     .frame(minWidth: 320, minHeight: 320)
+  }
+}
+
+/// Only the departing paper is transient. Its live destination remains interactive.
+private struct PaperTurn: View {
+  let book: String
+  let old: Pages
+  let first: Int
+  let step: Int
+  let cover: Book?
+  let columns: Int
+  let gap: CGFloat
+  @State private var lifted = false
+
+  var body: some View {
+    let right = step > 0 && columns == 2
+    let width = old.size.width
+    let duration = cover == nil ? 0.48 : 0.70
+    ZStack(alignment: .topLeading) {
+      if let cover {
+        CoverView(book: cover)
+          .frame(width: width, height: old.size.height)
+      } else {
+        PageView(book: book, pages: old, page: first + (right ? 1 : 0))
+          .frame(width: width, height: old.size.height)
+          .background(Color.paper)
+          .overlay {
+            LinearGradient(colors: [.black.opacity(lifted ? 0.18 : 0), .clear],
+              startPoint: step > 0 ? .leading : .trailing, endPoint: .center)
+          }
+      }
+    }
+    .compositingGroup()
+    .shadow(color: .black.opacity(lifted ? 0.2 : 0.06), radius: lifted ? 18 : 2, y: 4)
+    .rotation3DEffect(.degrees(lifted ? -90 * Double(step) : 0), axis: (x: 0, y: 1, z: 0),
+                      anchor: step > 0 ? .leading : .trailing, perspective: 0.27)
+    .offset(x: right ? width + gap : 0)
+    .onAppear {
+      withAnimation(.timingCurve(0.4, 0, 0.4, 1, duration: duration)) { lifted = true }
+    }
   }
 }

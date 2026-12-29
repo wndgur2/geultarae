@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 
 // Pause on insertion rather than racing the duration on a busy CI runner.
 module.exports = async function checkMotion(p) {
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: 800, height: 600 });
   await p.emulateMedia({ reducedMotion: "no-preference" });
   await p.evaluate(() => {
     const paper = document.querySelector(".paper");
@@ -43,5 +45,6 @@ module.exports = async function checkMotion(p) {
   assert.match(await p.innerText("#reader small"), /^1–2 /);
   await p.evaluate(() => history.back());
   await p.waitForSelector("#reader", { state: "hidden" });
+  await p.setViewportSize(size);
   await p.emulateMedia({ reducedMotion: "no-preference" });
 };

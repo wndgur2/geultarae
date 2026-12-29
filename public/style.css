@@ -199,7 +199,8 @@ article figure {
   line-height: 0;
 }
 /* Fits both the column and the page. layout() in app.js sets its height. */
-article img {
+article img,
+.print-area figure img {
   display: block;
   height: auto;
   max-width: min(100%, var(--page) * var(--ratio));
@@ -434,7 +435,8 @@ footer a {
 }
 /* AppleMyungjo has a single, thin weight, and on a Mac the page's
    "antialiased" setting thins it further. Headings are already bold. */
-article p {
+article p,
+.print-area p {
   -webkit-font-smoothing: auto;
 }
 article {
@@ -584,7 +586,7 @@ article {
 }
 #reader.unfolding > :not(.paper) {
   position: relative;
-  animation: tools-in 780ms both;
+  animation: tools-in 840ms both;
 }
 @keyframes paper-wash {
   from {
@@ -665,8 +667,9 @@ article {
   background: linear-gradient(90deg, #211507bf, #39291670 22%, transparent 94%);
 }
 .leaf-light {
-  background: linear-gradient(115deg, #89725140, #503919c9);
+  background: linear-gradient(180deg, #89725150, #503919ac);
   transform: translateZ(0.1px);
+  backface-visibility: visible;
 }
 .board .leaf-face,
 .book-block {
@@ -711,4 +714,39 @@ article {
 }
 .show-through .imprint-page {
   opacity: 0.075;
+}
+
+.cover-glint,
+.fan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cover-glint {
+  background: linear-gradient(
+    108deg,
+    transparent 28%,
+    #fffbec52 45%,
+    #fff5 52%,
+    transparent 70%
+  );
+}
+.fan {
+  background: linear-gradient(
+    90deg,
+    var(--ds-surface-2),
+    var(--ds-bg) 16%,
+    var(--ds-surface)
+  );
+  transform-origin: left center;
+  border-radius: 1px 5px 5px 1px;
+  box-shadow:
+    0 0 1px #39271480,
+    5px 6px 16px #2a190e24;
+}
+.book-motion .bend:not(.board):last-child .leaf-face {
+  box-shadow: inset -1px 0 #82684744;
+}
+.book-motion .bend:not(.board):last-child .verso {
+  box-shadow: inset 1px 0 #82684744;
 }
