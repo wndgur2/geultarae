@@ -1,3 +1,4 @@
+import { bookMotion } from "./motion.js";
 import { buildIndex, rank, homeFeed } from "./recommend.js";
 import { isBlank, pictureOf, shuffle } from "./passages.js";
 import { createShorts } from "./shorts.js";
@@ -586,7 +587,8 @@ function resumeReader(id) {
   if (book) openBook(book, true);
   else history.replaceState(null, "");
 }
-async function openBook(b, restoring = false, passage = null) {
+const motion = bookMotion(reader, article);
+async function openBook(b, restoring = false, passage = null, source) {
   const req = ++opening;
   preload = null;
   if (b.tile !== undefined) {
@@ -626,6 +628,7 @@ async function openBook(b, restoring = false, passage = null) {
   current = b;
   setQuiet(false);
   setColumns();
+  const cover = motion.select(source);
   reader.showModal();
   $("#reader strong").textContent = b.title + " · " + b.author;
   mark($("#keep"), b);
@@ -635,8 +638,8 @@ async function openBook(b, restoring = false, passage = null) {
   $("#next").disabled = $("#prev").disabled = true;
   article.style.fontSize = (ls.font || 19) + "px";
   const [n, f] = JSON.parse(ls[b.id] || "[0,0]");
-  if (passage) loadPart(passage.part, 0, passage.at);
-  else loadPart(n, f);
+  if (passage) loadPart(passage.part, 0, { paragraph: passage.at });
+  else loadPart(n, f, { cover });
 }
 let columns, stride, position, readingAnchor;
 // Two pages need a wide screen, as in the apps. The saved choice stays as it is.
@@ -720,6 +723,7 @@ function visibleText() {
   return x >= left - 11 && x < left + stride - 10 ? anchor : null;
 }
 function reflow(change) {
+  motion.stop();
   change();
   if (pages) layout(position, readingAnchor);
 }
@@ -747,7 +751,7 @@ function figure(b, { n, width, height, alt }) {
   box.append(img);
   return box;
 }
-async function loadPart(n, f = 0, paragraph) {
+async function loadPart(n, f = 0, { paragraph, cover, turn } = {}) {
   const id = ++token,
     b = current;
   try {
@@ -755,7 +759,8 @@ async function loadPart(n, f = 0, paragraph) {
       b.sections?.[n] ||
       (preload?.id === b.id && preload.n === n ? await preload.text : null) ||
       (await fetchPart(b, n));
-    if (id !== token) return;
+    if (id !== token || !reader.open) return;
+    const before = turn ? motion.snapshot(turn) : null;
     part = n;
     $("#next").disabled = false;
     const [name, start] = b.toc.findLast(([, v]) => v <= n);
@@ -785,6 +790,7 @@ async function loadPart(n, f = 0, paragraph) {
       anchor.setEnd(text, 1);
     }
     layout(f, anchor);
+    motion.play({ cover, before, backwards: turn < 0 });
     preload =
       !b.sections && n + 1 < b.count
         ? { id: b.id, n: n + 1, text: fetchPart(b, n + 1).catch(() => null) }
@@ -819,17 +825,23 @@ document.addEventListener("visibilitychange", () => {
 });
 toc.onchange = () => {
   setQuiet(true);
+  motion.stop();
   loadPart(+toc.value);
 };
+function flip(direction) {
+  const before = motion.snapshot(direction);
+  showPage(page + direction * columns);
+  motion.play({ before, backwards: direction < 0 });
+}
 $("#prev").onclick = () => {
   setQuiet(true);
-  if (page) showPage(page - columns);
-  else if (part) loadPart(part - 1, 1);
+  if (page) flip(-1);
+  else if (part) loadPart(part - 1, 1, { turn: -1 });
 };
 $("#next").onclick = () => {
   setQuiet(true);
-  if (page + columns < pages) showPage(page + columns);
-  else if (part + 1 < current.count) loadPart(part + 1);
+  if (page + columns < pages) flip(1);
+  else if (part + 1 < current.count) loadPart(part + 1, 0, { turn: 1 });
   else {
     active();
     ls[current.id] = "[0,0,2]";

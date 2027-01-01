@@ -199,7 +199,8 @@ article figure {
   line-height: 0;
 }
 /* Fits both the column and the page. layout() in app.js sets its height. */
-article img {
+article img,
+.print-area figure img {
   display: block;
   height: auto;
   max-width: min(100%, var(--page) * var(--ratio));
@@ -434,7 +435,8 @@ footer a {
 }
 /* AppleMyungjo has a single, thin weight, and on a Mac the page's
    "antialiased" setting thins it further. Headings are already bold. */
-article p {
+article p,
+.print-area p {
   -webkit-font-smoothing: auto;
 }
 article {
@@ -561,4 +563,218 @@ article {
   #readingHint {
     display: none;
   }
+}
+
+/* Book motion stays inside the modal. The real page remains interactive. */
+.departed {
+  visibility: hidden;
+}
+#reader.in-flight article,
+#reader.in-flight .paper::after {
+  opacity: 0;
+}
+#reader.unfolding,
+#reader.unfolding::backdrop {
+  background: transparent;
+}
+#reader.unfolding::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ds-bg);
+  animation: paper-wash 520ms both;
+}
+#reader.unfolding > :not(.paper) {
+  position: relative;
+  animation: tools-in 840ms both;
+}
+@keyframes paper-wash {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tools-in {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.book-motion,
+.imprint-page,
+.print-area,
+.bend,
+.leaf-face,
+.cast,
+.book-block,
+.leaf-light {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+.book-motion {
+  z-index: 1;
+  user-select: none;
+}
+.imprint-page,
+.print-area,
+.leaf-face,
+.print-area > * {
+  overflow: hidden;
+}
+.imprint-page,
+.leaf-face,
+.book-block {
+  background: var(--ds-bg);
+}
+.print-area {
+  top: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--book-font);
+}
+.print-area > * {
+  position: absolute;
+  margin: 0;
+}
+.print-area h2 {
+  line-height: 1.4;
+}
+.bend {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+}
+.leaf-face,
+.leaf-light,
+.cast {
+  width: 100%;
+}
+.leaf-face {
+  backface-visibility: hidden;
+}
+.verso {
+  transform: rotateY(180deg);
+}
+.cast {
+  mask-image: linear-gradient(transparent, #000 6% 94%, transparent);
+  background: linear-gradient(
+    90deg,
+    light-dark(#211507bf, #000) 0%,
+    light-dark(#39291670, #000b) 22%,
+    transparent 94%
+  );
+}
+.leaf-light {
+  background: linear-gradient(
+    109deg,
+    light-dark(#70471d70, #e1fbff3d),
+    light-dark(#ab9b7b1a, #edfffc55) 31%,
+    light-dark(#6b4c2c52, #d1ebe63b) 64%,
+    light-dark(#4c3826aa, #effff966)
+  );
+  transform: translateZ(0.1px);
+  backface-visibility: visible;
+}
+.board .leaf-face,
+.book-block {
+  border-radius: 2px 6px 6px 2px;
+}
+.board .visual {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+.board .verso {
+  border-radius: 6px 2px 2px 6px;
+}
+#reader.awaiting-page,
+#reader.awaiting-page::backdrop {
+  background: transparent;
+}
+#reader.awaiting-page > * {
+  opacity: 0;
+  pointer-events: none;
+}
+.edge-shadow {
+  mask-image: linear-gradient(transparent, #000 9% 91%, transparent);
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    light-dark(#23150555, #000e) 48%,
+    transparent
+  );
+}
+.page-stack {
+  position: absolute;
+  height: 100%;
+  border-radius: 2px 5px 6px 2px;
+  box-shadow:
+    1px 1px 0 #8b8170,
+    2px 2px 0 #f3efe6,
+    3px 3px 0 #baaf9d,
+    4px 4px 0 #f3efe6,
+    5px 5px 0 #837761,
+    0 20px 42px #16120c38;
+}
+.cover-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cover-glint {
+  background: linear-gradient(
+    108deg,
+    transparent 28%,
+    #fffbec52 45%,
+    #fff5 52%,
+    transparent 70%
+  );
+}
+.page-edges {
+  position: absolute;
+  inset: 4px auto 1px calc(100% - 1px);
+  width: clamp(5px, 1vw, 12px);
+  transform-origin: left;
+  background:
+    linear-gradient(90deg, #0003, transparent 45%, #0002),
+    repeating-linear-gradient(
+      90deg,
+      var(--ds-bg) 0 1px,
+      var(--ds-border) 1px 2px
+    );
+  border-radius: 0 4px 3px 0;
+  box-shadow: 2px 2px 3px #18110930;
+}
+.binding {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 12%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #67462714 68%,
+    #1a0d0040 97%,
+    #0005
+  );
+}
+.book-motion .bend:not(.board):last-child .leaf-face {
+  box-shadow: inset -1px 0 light-dark(#82684755, #effffb50);
+}
+.book-motion .bend:not(.board):last-child .verso {
+  box-shadow: inset 1px 0 light-dark(#82684755, #effffb50);
+}
+
+.single-turn {
+  clip-path: inset(-50% -20% -50% 0);
 }

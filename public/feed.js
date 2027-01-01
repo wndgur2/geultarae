@@ -87,7 +87,7 @@ export function feedItem(
   }
 
   read.append(thumb, description);
-  read.onclick = () => openBook(b);
+  read.onclick = () => openBook(b, false, null, thumb);
   const save = el("button", "", "bookmark");
   mark(save, b);
   const excerpt = el("span", intro(b), "excerpt");

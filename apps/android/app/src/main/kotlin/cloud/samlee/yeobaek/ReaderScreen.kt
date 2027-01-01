@@ -1,6 +1,9 @@
 package cloud.samlee.yeobaek
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +64,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
@@ -76,6 +81,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -342,6 +348,7 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
                             }
                         }
                     }
+                    PaperTurn(model, book, shown, page, columns, gap, place == null)
                 }
             }
             Column(hidden.padding(horizontal = 14.dp)) {
@@ -403,6 +410,73 @@ fun ReaderScreen(model: Model, start: String, list: List<String>, place: Place?,
         )
     }
     if (reports) ReportDialog(model, book) { reports = false }
+}
+
+private class Spread(val layout: Pages, val first: Int)
+
+/** Keep navigation live. Only the departing sheet is drawn over the new pages. */
+@Composable
+private fun PaperTurn(
+    model: Model, book: String, shown: Pages, page: Int, columns: Int, gap: Int, openCover: Boolean,
+) {
+    val incoming = remember(book, shown, page) { Spread(shown, page) }
+    var last by remember(book) { mutableStateOf<Spread?>(null) }
+    var departing by remember(book) { mutableStateOf<Spread?>(null) }
+    var opening by remember(book) { mutableStateOf<Book?>(null) }
+    var forward by remember(book) { mutableStateOf(true) }
+    val progress = remember(book) { Animatable(0f) }
+    LaunchedEffect(incoming) {
+        val old = last
+        last = incoming
+        departing = null
+        opening = null
+        if (old != null && old.layout.size != shown.size) return@LaunchedEffect
+        progress.snapTo(0f)
+        if (old == null) {
+            if (!openCover) return@LaunchedEffect
+            opening = model.engine.book(book) ?: return@LaunchedEffect
+        } else {
+            forward = if (old.layout === shown) page > old.first else page == 0
+            departing = old
+        }
+        // Compose automatically respects the system animator duration scale.
+        progress.animateTo(1f, tween(if (old == null) 700 else 480, easing = CubicBezierEasing(.4f, 0f, .4f, 1f)))
+        departing = null
+        opening = null
+    }
+    val cover = opening
+    val old = departing
+    if (old == null && cover == null) return
+    val right = columns == 2 && forward
+    val paper = MaterialTheme.colorScheme.background
+    val ink = MaterialTheme.colorScheme.onBackground
+    val size = with(LocalDensity.current) { DpSize(shown.size.width.toDp(), shown.size.height.toDp()) }
+    Box(
+        Modifier.size(size).clearAndSetSemantics { }.graphicsLayer {
+            transformOrigin = TransformOrigin(if (forward) 0f else 1f, .5f)
+            translationX = if (right) (shown.size.width + gap).toFloat() else 0f
+            rotationY = (if (forward) -90f else 90f) * progress.value
+            cameraDistance = this.size.width * 4.3f
+            shadowElevation = 12.dp.toPx() * progress.value
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cover != null) {
+            Cover(model, cover)
+        } else if (old != null) {
+            val leaf = old.layout.pages.getOrNull(old.first + if (right) 1 else 0)
+            Canvas(Modifier.fillMaxSize().background(paper)) {
+                if (leaf != null) clipRect(bottom = leaf.bottom - leaf.top) {
+                    translate(top = -leaf.top) { drawText(leaf.layout, ink) }
+                }
+            }
+            if (leaf != null) Box(Modifier.fillMaxSize()) {
+                for ((picture, place) in old.layout.picturesOn(leaf)) {
+                    PictureView(model, book, picture, place)
+                }
+            }
+        }
+    }
 }
 
 /** A picture in the text. Its place is kept until it arrives. */
