@@ -22,8 +22,6 @@ struct ReaderView: View {
   @State private var failure: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var leaf: Leaf?
-  @State private var sideView = false
-  private var angled: Bool { sideView && leaf?.cover != nil && !reduceMotion }
   private struct Leaf: Identifiable {
     let id = UUID()
     let pages: Pages
@@ -98,17 +96,11 @@ struct ReaderView: View {
             .id(leaf.id)
             .allowsHitTesting(false).accessibilityHidden(true)
             .task {
-              if leaf.cover != nil {
-                withAnimation(.easeInOut(duration: 0.45).delay(0.25)) { sideView = false }
-              }
               try? await Task.sleep(for: .milliseconds(leaf.cover == nil ? 480 : 700))
               if !Task.isCancelled && self.leaf?.id == leaf.id { self.leaf = nil }
             }
         }
       }
-      .scaleEffect(angled ? 0.76 : 1)
-      .rotation3DEffect(.degrees(angled ? 30 : 0), axis: (x: 0.6, y: -1, z: -0.14),
-                        perspective: 0.22)
       .contentShape(.rect)
       .onTapGesture { point in
         switch point.x / proxy.size.width {
@@ -273,7 +265,6 @@ struct ReaderView: View {
       } else {
         await load(volume.part, volume.offset)
         if !reduceMotion, let pages, let cover = model.engine.book(id: book) {
-          sideView = true
           leaf = Leaf(pages: pages, first: page, step: 1, cover: cover)
         }
       }

@@ -265,81 +265,63 @@ function unfold(stage, shot, cover) {
     ],
     options,
   );
-  const shadow = make("board-shadow", board);
-  shadow.animate({ opacity: [0, 0, 1, spread ? 0.75 : 0, 0] }, options);
   const inside = surface(board, spread ? faces[0] : null, 0, true);
-  if (!spread) {
-    // The inside cover is visible beside the live page until the camera settles.
-    const title = make("endpaper", inside);
-    title.textContent = cover.title;
-    inside.animate(
-      [
-        { opacity: 1, offset: 0.58 },
-        { opacity: 0, offset: 0.73 },
-        { opacity: 0 },
-      ],
-      options,
-    );
-  }
-
+  // Only the board turns. The bound page edges compress as the book lies flat.
+  const edges = make("page-edges", base);
+  edges.animate(
+    [
+      { transform: "scaleX(.08)", opacity: 0 },
+      { transform: "scaleX(1)", opacity: 1, offset: 0.34 },
+      { transform: "scaleX(.55)", opacity: 0.86, offset: 0.64 },
+      { transform: "scaleX(.05)", opacity: 0 },
+    ],
+    options,
+  );
   const binding = make("binding", inside);
   binding.animate({ opacity: [0, 0.55, 0.92, 0.48, 0] }, options);
-
-  // The spine is the pivot of the entire volume as well as the cover.
-  // A single projection keeps the cover and both cut edges joined in space.
-  stage.style.perspective = "none";
-  stage.style.transformStyle = "preserve-3d";
-  stage.style.transformOrigin = px(hinge) + " 50%";
-  const depth = Math.min(width * 0.065, 32);
-  stage.style.setProperty("--depth", px(depth));
-  make("cut fore-edge", stage, { left: px(hinge + width - 0.5) });
-  make("cut foot", stage, { left: px(hinge), width: px(width) });
   const dx = rect.left - box.left + pad - hinge;
-  const dy = rect.top + rect.height / 2 - box.top + 16 - height / 2;
-  const closed = Math.min(
-    (innerHeight * 0.59) / coverHeight,
-    (innerWidth * 0.54) / width,
+  const dy = rect.top - box.top + 16;
+  const lift = Math.min(
+    (height * 0.91) / coverHeight,
+    (innerWidth * 0.73) / width,
+    1.6,
   );
-  const opened = Math.min(
-    (innerHeight * 0.61) / coverHeight,
-    (innerWidth * 0.36) / width,
+  const midX = (box.width + 2 * pad - width * lift) / 2 - hinge;
+  const midY = (height - coverHeight * lift) / 2;
+  const liftEase = "cubic-bezier(.26,.35,.48,.91)";
+  stage.style.transformOrigin = px(hinge) + " 0";
+  stage.animate(
+    [
+      {
+        transform: `translate(${dx}px,${dy}px) scale(${rect.width / width},${rect.height / height}) rotateZ(0deg)`,
+        easing: liftEase,
+      },
+      {
+        transform: `translate(${midX}px,${midY}px) scale(${lift},${(lift * coverHeight) / height}) rotateZ(-1.15deg)`,
+        offset: 0.34,
+        easing: "cubic-bezier(.35,.1,.2,1)",
+      },
+      { transform: "translate(0,0) scale(1,1) rotateZ(0deg)", offset: 0.94 },
+    ],
+    options,
   );
-  const center = spread ? 0 : width / 2;
-  const distance = camera(width);
-  const path = [],
-    arc = [];
-  function ease(t, a, b) {
-    const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
-    return u * u * (3 - 2 * u);
-  }
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40;
-    const lift = ease(t, 0, 0.34);
-    const open = ease(t, 0.19, 0.73);
-    const settle = ease(t, spread ? 0.61 : 0.69, 1);
-    const angle = lift * (1 - settle);
-    const scale = closed + (opened - closed) * open;
-    const x =
-      dx * (1 - lift) +
-      (center - width * scale * 0.44 * (1 - ease(t, 0.27, 0.49))) * angle;
-    const y = dy * (1 - lift) + height * 0.012 * angle;
-    const sx = (rect.width / width) * (1 - lift) + scale * angle + settle;
-    const sy =
-      (rect.height / height) * (1 - lift) +
-      ((scale * coverHeight) / height) * angle +
-      settle;
-    path.push({
-      transform: `translate(${x}px,${y}px) perspective(${distance}px) rotateZ(${-4 * angle}deg) rotateX(${20 * angle}deg) rotateY(${-27 * angle}deg) scale3d(${sx},${sy},${sx})`,
-    });
-    arc.push({ transform: `rotateY(${-180 * open}deg)` });
-  }
-  stage.animate(path, options);
   make("cast", base).animate({ opacity: [0.56, 0.52, 0.28, 0.05, 0] }, options);
   make("cast", inside, { transform: "scaleX(-1)" }).animate(
     { opacity: [0.28, 0.18, 0] },
     options,
   );
-  return board.animate(arc, options);
+  return board.animate(
+    [
+      { transform: "rotateY(0deg)", easing: "ease-in" },
+      {
+        transform: "rotateY(-23deg)",
+        offset: 0.3,
+        easing: "cubic-bezier(.36,.28,.28,1)",
+      },
+      { transform: "rotateY(-180deg)" },
+    ],
+    options,
+  );
 }
 
 export function bookMotion(reader, article) {
@@ -353,14 +335,14 @@ export function bookMotion(reader, article) {
     current.stage.remove();
     current = null;
   }
-  function select(source, title) {
+  function select(source) {
     stop();
     lastTurn = -Infinity;
     if (!source?.isConnected || !enabled()) return;
     const rect = source.getBoundingClientRect();
     if (!rect.width || rect.bottom < 0 || rect.top > innerHeight) return;
     reader.classList.add("awaiting-page");
-    return { rect, clone: source.cloneNode(true), source, title };
+    return { rect, clone: source.cloneNode(true), source };
   }
   function snapshot(direction) {
     // A change of mind should retrace the same sheet, including its shadows.

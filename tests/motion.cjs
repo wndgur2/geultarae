@@ -26,23 +26,6 @@ module.exports = async function checkMotion(p) {
     await stack.locator(".verso h2").textContent(),
     await p.locator("article h2").textContent(),
   );
-  const visible = await stack.evaluate((stage) => {
-    for (const a of stage.getAnimations({ subtree: true })) a.currentTime = 475;
-    return [".board", ".book-block", ".fore-edge", ".foot"].every(
-      (selector) => {
-        const r = stage.querySelector(selector).getBoundingClientRect();
-        return (
-          r.width > 1 &&
-          r.height > 1 &&
-          r.left >= 0 &&
-          r.top >= 0 &&
-          r.right <= innerWidth &&
-          r.bottom <= innerHeight
-        );
-      },
-    );
-  });
-  assert.ok(visible, "both pages and the cut edges fit in the opening shot");
   const oldRight = await stack.locator(".book-block .print-area").textContent();
   assert.ok(oldRight.trim());
   await p.keyboard.press("ArrowRight");
