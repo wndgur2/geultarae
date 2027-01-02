@@ -130,7 +130,14 @@ private fun SignedOut(
     var agreed by rememberSaveable { mutableStateOf(false) }
     val consents = isOldEnough && agreed
     var tried by rememberSaveable { mutableStateOf(false) }
+    var taken by rememberSaveable { mutableStateOf<String?>(null) }
     val wrongName = tried && model.engine.wrongName(name)
+    val isTaken = mode == Mode.SIGN_UP && taken == name
+    val nameRule = when {
+        wrongName -> " · 영문, 숫자, 밑줄 3~32자"
+        isTaken -> " · 이미 사용 중이에요"
+        else -> ""
+    }
     val wrongPassword = tried && model.engine.wrongPassword(password)
 
     Text("다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.")
@@ -138,8 +145,8 @@ private fun SignedOut(
         name, { name = it },
         Modifier.fillMaxWidth().testTag("name").semantics { contentType = ContentType.Username },
         // A rule in the label takes no extra line, so nothing moves.
-        label = { Text("아이디" + if (wrongName) " · 영문, 숫자, 밑줄 3~32자" else "") },
-        isError = wrongName,
+        label = { Text("아이디" + nameRule) },
+        isError = wrongName || isTaken,
         singleLine = true,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Ascii),
     )
@@ -176,6 +183,10 @@ private fun SignedOut(
                 Mode.SIGN_UP -> recovery = model.engine.signUp(name, password, consents)
                 Mode.RECOVER -> recovery = model.engine.recover(name, code, password)
             }
+        }
+        if (failure != null && model.engine.nameTaken(failure)) {
+            taken = name
+            return@Submit null
         }
         if (failure == null) {
             recovery?.let(showCode)

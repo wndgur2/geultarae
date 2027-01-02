@@ -534,6 +534,11 @@ impl Engine {
         password.chars().count() < 6
     }
 
+    /// Whether signing up failed for the name alone. The screens say so beside the field.
+    pub fn name_taken(&self, failure: String) -> bool {
+        failure.starts_with("이미 사용 중인 아이디")
+    }
+
     pub fn log_in(&self, name: String, password: String) -> Result<()> {
         self.enter("login", json!({"name":name,"password":password}))?;
         Ok(())

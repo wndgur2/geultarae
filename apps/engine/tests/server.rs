@@ -307,6 +307,10 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     assert!(!server.dir.join("phone/session").exists());
     assert!(!server.dir.join("phone/shelves/reader.json").exists());
 
+    let taken = phone
+        .sign_up("reader".into(), password(), true)
+        .unwrap_err();
+    assert!(phone.name_taken(taken.to_string()), "{taken}");
     let wrong = phone.log_in("reader".into(), "not-the-password".into());
     assert_eq!(
         wrong.unwrap_err().to_string(),

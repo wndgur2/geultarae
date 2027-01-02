@@ -8,6 +8,7 @@ struct AccountView: View {
   @State private var password = ""
   @State private var code = ""
   @State private var tried = false
+  @State private var taken: String?
   @State private var isOldEnough = false
   @State private var agreed = false
   @State private var deletes = false
@@ -70,7 +71,8 @@ struct AccountView: View {
     Section {
       let wrongName = tried && model.engine.wrongName(name: name)
       let wrongPassword = tried && model.engine.wrongPassword(password: password)
-      FieldRow(rule: wrongName ? "영문, 숫자, 밑줄 3~32자" : nil) {
+      let isTaken = mode == .signUp && taken == name
+      FieldRow(rule: wrongName ? "영문, 숫자, 밑줄 3~32자" : isTaken ? "이미 사용 중이에요" : nil) {
         TextField("아이디", text: $name)
           .textContentType(.username)
           .autocorrectionDisabled()
@@ -111,14 +113,20 @@ struct AccountView: View {
         }
         let (mode, name, password, code) = (mode, name, password, code)
         let consents = self.consents
-        let recovery: String? = try await model.work {
-          switch mode {
-          case .logIn:
-            try $0.logIn(name: name, password: password)
-            return nil
-          case .signUp: return try $0.signUp(name: name, password: password, agreed: consents)
-          case .recover: return try $0.recover(name: name, code: code, password: password)
+        let recovery: String?
+        do {
+          recovery = try await model.work {
+            switch mode {
+            case .logIn:
+              try $0.logIn(name: name, password: password)
+              return nil
+            case .signUp: return try $0.signUp(name: name, password: password, agreed: consents)
+            case .recover: return try $0.recover(name: name, code: code, password: password)
+            }
           }
+        } catch let error where model.engine.nameTaken(failure: error.text) {
+          taken = name
+          return
         }
         self.recovery = recovery
         await model.refresh()
