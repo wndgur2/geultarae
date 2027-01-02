@@ -2,6 +2,8 @@
 
 무료로 책을 읽고 출판하는 한국어 웹 서비스입니다. Rust 서버 하나가 정적 화면과 API를 제공하고 계정·본문·표지·활동을 SQLite에 보관합니다. 첫 출시 규모를 고려해 단일 서버와 영구 디스크를 사용합니다.
 
+2027-01-02부터 주소는 <https://geultarae.leejunghyeok.com>입니다. 예전 sam-lee.cloud 주소는 2027-02-08에 만료됩니다.
+
 ## 내 컴퓨터에서 실행
 
 Rust 1.94, Cargo와 Poppler의 명령줄 도구가 필요합니다. macOS에서는 Homebrew로 poppler를 설치할 수 있습니다. 프로젝트 루트에서 실행하세요.
