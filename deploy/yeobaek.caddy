@@ -1,6 +1,7 @@
-# The old address has no DNS record now. If it gets one again, public/move.js
+# geultarae.sam-lee.cloud stays: installed apps and MCP clients call it and do
+# not follow redirects. yeobaek.sam-lee.cloud has no DNS record now. If it gets one again, public/move.js
 # sends web readers to the new address with their saved books.
-geultarae.sam-lee.cloud, yeobaek.sam-lee.cloud {
+geultarae.leejunghyeok.com, geultarae.sam-lee.cloud, yeobaek.sam-lee.cloud {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
