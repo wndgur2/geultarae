@@ -44,7 +44,7 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.textContent("#name"), "<b>시험 앱</b>");
     assert.ok(await p.locator("#local").isVisible());
     await p.fill("[name=name]", "ai_writer");
-    await p.fill("[name=password]", "x".repeat(12));
+    await p.fill("[name=password]", "x".repeat(6));
     await p.click("#login button");
     await p.waitForSelector("#error:not(:empty)");
     await p.fill("[name=password]", password);

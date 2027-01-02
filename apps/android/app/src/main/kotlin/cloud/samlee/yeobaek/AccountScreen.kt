@@ -145,7 +145,7 @@ private fun SignedOut(
         )
     }
     val new = mode != Mode.LOG_IN
-    Password(password, if (new) "새 비밀번호 · 12자 이상" else "비밀번호", new) { password = it }
+    Password(password, if (new) "새 비밀번호 · 6자 이상" else "비밀번호", new) { password = it }
     if (mode == Mode.SIGN_UP) {
         Consent("만 14세 이상이에요.", isOldEnough) { isOldEnough = it }
         Consent("이용약관에 동의해요.", agreed) { agreed = it }

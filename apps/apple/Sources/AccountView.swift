@@ -74,7 +74,7 @@ struct AccountView: View {
       if mode == .recover {
         TextField("복구 코드", text: $code).autocorrectionDisabled()
       }
-      SecureField(mode == .logIn ? "비밀번호" : "새 비밀번호 · 12자 이상", text: $password)
+      SecureField(mode == .logIn ? "비밀번호" : "새 비밀번호 · 6자 이상", text: $password)
         .textContentType(mode == .logIn ? .password : .newPassword)
         .accessibilityIdentifier("password")
       if mode == .signUp {
