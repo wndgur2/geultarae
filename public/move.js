@@ -2,7 +2,7 @@
 // a signed-out reader's books travel in the hash, which never reaches a server.
 (() => {
   const OLD = "yeobaek.sam-lee.cloud",
-    NEW = "https://geultarae.sam-lee.cloud";
+    NEW = "https://geultarae.leejunghyeok.com";
   if (location.hostname === OLD) {
     const kept = JSON.stringify({ ...localStorage });
     location.replace(

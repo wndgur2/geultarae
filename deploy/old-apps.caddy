@@ -1,0 +1,16 @@
+# Ends support for apps built for geultarae.sam-lee.cloud or yeobaek.sam-lee.cloud.
+# They cannot update themselves, but they show the "error" of a refused request
+# when the reader opens a book, signs in or saves. Nothing else is affected:
+# browsers and MCP clients do not call themselves ureq.
+# 410 and not 400 or 404, which make the app drop positions it has not sent yet.
+#
+# Not in use. To turn it on, put this inside the site block of yeobaek.caddy.
+@old_app {
+	host geultarae.sam-lee.cloud yeobaek.sam-lee.cloud
+	path /api/*
+	header User-Agent ureq/*
+}
+handle @old_app {
+	header Content-Type application/json
+	respond `{"error":"지원이 끝난 앱이에요. geultarae.leejunghyeok.com에서 이어서 읽어 주세요."}` 410
+}
