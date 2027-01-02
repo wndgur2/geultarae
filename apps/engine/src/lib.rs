@@ -524,6 +524,16 @@ impl Engine {
         }
     }
 
+    /// The server refuses such names. The screens say so beside the field.
+    pub fn wrong_name(&self, name: String) -> bool {
+        !(3..=32).contains(&name.len())
+            || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    }
+
+    pub fn wrong_password(&self, password: String) -> bool {
+        password.chars().count() < 6
+    }
+
     pub fn log_in(&self, name: String, password: String) -> Result<()> {
         self.enter("login", json!({"name":name,"password":password}))?;
         Ok(())

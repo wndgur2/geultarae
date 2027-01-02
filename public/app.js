@@ -578,6 +578,13 @@ document
 // One browser history entry per reading session, regardless of page turns.
 // Keep the feed URL so Back also preserves its search, filters and scroll.
 window.addEventListener("popstate", ({ state }) => {
+  if (panel.open) {
+    // The recovery code is shown only once, so Back must not close it.
+    if (panel.getAttribute("closedby") === "none")
+      return history.pushState({ panel: true }, "");
+    panel.close();
+  } else if (state?.panel) return history.back();
+  if (reader.open && state?.reading === current.id) return;
   ++opening;
   if (reader.open) reader.close();
   if (state?.reading) resumeReader(state.reading);
@@ -591,6 +598,11 @@ const motion = bookMotion(reader, article);
 async function openBook(b, restoring = false, passage = null, source) {
   const req = ++opening;
   preload = null;
+  // A book opened from the panel takes over its history entry.
+  if (!restoring && history.state?.panel) {
+    history.replaceState({ reading: b.id }, "");
+    restoring = true;
+  }
   if (b.tile !== undefined) {
     try {
       const sections = await originalSections(b);
@@ -1098,10 +1110,20 @@ function dialog(title, ...nodes) {
   $("#panelTitle").textContent = title;
   content.replaceChildren(...nodes);
   panel.setAttribute("closedby", "any");
-  if (!panel.open) panel.showModal();
+  if (!panel.open) {
+    panel.showModal();
+    // Back closes the panel. After a book, the panel takes over its entry.
+    if (!history.state?.panel) {
+      const over = !reader.open && history.state?.reading;
+      history[over ? "replaceState" : "pushState"]({ panel: true }, "");
+    }
+  }
   panel.scrollTop = 0;
   content.querySelector("input,textarea,button")?.focus();
 }
+panel.onclose = () => {
+  if (!panel.open && history.state?.panel) history.back();
+};
 function button(t, fn, kind = "secondary") {
   const b = el("button", t, "ds-btn ds-btn--" + kind);
   b.type = "button";
@@ -1118,9 +1140,14 @@ function button(t, fn, kind = "secondary") {
   return b;
 }
 function input(name, label, type = "text", auto = "off") {
-  const wrap = el("label", "", "ds-field"),
-    i = el(type === "textarea" ? "textarea" : "input", "", "ds-input");
+  const wrap = el("div", "", "ds-field"),
+    i = el(type === "textarea" ? "textarea" : "input", "", "ds-input"),
+    title = el("label", label, "ds-label"),
+    err = el("p", "", "error");
   i.name = name;
+  i.id = title.htmlFor = "field-" + name;
+  err.id = i.id + "-error";
+  i.setAttribute("aria-describedby", err.id);
   i.required = true;
   i.autocomplete = auto;
   if (type !== "textarea") i.type = type;
@@ -1137,8 +1164,26 @@ function input(name, label, type = "text", auto = "off") {
     i.maxLength = 32;
     i.autocapitalize = "none";
   }
-  wrap.append(el("span", label, "ds-label"), i);
+  i.oninput = () => {
+    if (err.textContent) check(i);
+  };
+  wrap.append(title, err, i);
   return wrap;
+}
+const rules = {
+  name: "영문, 숫자, 밑줄 3~32자",
+  password: "6자 이상",
+};
+// Says beside the label what is wrong with the field, or clears that. There it
+// takes no extra line, so nothing moves.
+function check(i) {
+  // Browsers ignore minLength when a password manager fills the field.
+  const ok =
+    i.validity.valid &&
+    (i.type !== "password" || i.value.length >= i.minLength);
+  $("#" + i.id + "-error").textContent = ok ? "" : rules[i.name] || "필수 입력";
+  i.setAttribute("aria-invalid", !ok);
+  return ok;
 }
 function submitForm(label, fn, danger = false) {
   const f = el("form", "", "ds-stack"),
@@ -1150,10 +1195,15 @@ function submitForm(label, fn, danger = false) {
     );
   err.role = "alert";
   f.append(err, submit);
+  f.noValidate = true;
   f.onsubmit = async (e) => {
     e.preventDefault();
     if (submit.disabled) return;
     err.textContent = "";
+    const wrong = [...f.querySelectorAll(".ds-input")].filter((i) => !check(i)),
+      unchecked = f.querySelector("[type=checkbox]:invalid");
+    f.classList.add("tried");
+    if (wrong.length || unchecked) return (wrong[0] || unchecked).focus();
     submit.disabled = true;
     try {
       await fn(Object.fromEntries(new FormData(f)));
@@ -1198,7 +1248,15 @@ function auth(mode = "login", publish = false) {
     signup = mode === "signup",
     title = login ? "로그인" : signup ? "회원가입" : "비밀번호 재설정";
   const f = submitForm(title, async (data) => {
-    const result = await api(mode, signup ? { ...data, agreed: true } : data);
+    let result;
+    try {
+      result = await api(mode, signup ? { ...data, agreed: true } : data);
+    } catch (e) {
+      if (!e.message.startsWith("이미 사용 중인 아이디")) throw e;
+      $("#field-name-error").textContent = "이미 사용 중이에요";
+      f.elements.name.setAttribute("aria-invalid", true);
+      return f.elements.name.focus();
+    }
     await identify();
     const done = () => {
       panel.close();
@@ -1219,22 +1277,16 @@ function auth(mode = "login", publish = false) {
         }),
         button("보관했어요", done, "primary"),
       );
-      // The code is shown only once, so a stray outside click must not close it.
-      panel.setAttribute("closedby", "closerequest");
+      // The code is shown only once, so only its button closes it.
+      panel.setAttribute("closedby", "none");
     } else done();
   });
-  const name = input(
-    "name",
-    login ? "아이디" : "아이디 · 영문, 숫자, 밑줄 3~32자",
-    "text",
-    "username",
-  );
   f.prepend(
-    name,
+    input("name", "아이디", "text", "username"),
     ...(mode === "recover" ? [input("code", "복구 코드")] : []),
     input(
       "password",
-      login ? "비밀번호" : "새 비밀번호 · 6자 이상",
+      mode === "recover" ? "새 비밀번호" : "비밀번호",
       "password",
       login ? "current-password" : "new-password",
     ),
@@ -1256,11 +1308,13 @@ function auth(mode = "login", publish = false) {
       docLink("개인정보 처리방침", "/privacy.html"),
       "에서 자세히 볼 수 있어요.",
     );
-    f.lastChild.before(
+    const consents = el("div", "", "consents");
+    consents.append(
       consent("만 14세 이상이에요."),
       consent(docLink("이용약관", "/terms.html"), "에 동의해요."),
       privacy,
     );
+    f.querySelector(":scope > .error").before(consents);
   }
   dialog(
     title,

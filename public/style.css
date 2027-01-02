@@ -270,6 +270,18 @@ article h2 {
 }
 #panel .rights {
   margin: 0;
+  min-height: 26px;
+  font-weight: 400;
+}
+/* Digits and Hangul come from different fonts with different line boxes, so
+   centre the letters themselves next to the checkbox. */
+#panel .rights span {
+  text-box: trim-both cap alphabetic;
+}
+.consents {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
 }
 .rights input {
   accent-color: var(--ds-accent);
@@ -290,11 +302,8 @@ article h2 {
   width: 44px;
   height: 44px;
 }
-#panel .row {
-  margin: 0 0 14px;
-}
 #panel #panelTitle {
-  margin: 0;
+  margin: 0 0 14px;
   overflow-wrap: anywhere;
 }
 #panelBody,
@@ -309,6 +318,27 @@ article h2 {
 }
 #panelBody input {
   font-size: 16px;
+}
+#panelBody .ds-field {
+  grid-template-columns: 1fr auto;
+}
+#panelBody .ds-field .ds-input {
+  grid-column: 1 / -1;
+}
+#panelBody .ds-field .error,
+.tried .rights:has(:invalid)::after {
+  color: var(--ds-danger-ink);
+  font-size: var(--ds-text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.tried .rights:has(:invalid)::after {
+  content: "필수";
+  margin-left: auto;
+  text-box: trim-both cap alphabetic;
+}
+#panelBody [aria-invalid="true"] {
+  border-color: var(--ds-danger);
 }
 #panelBody code {
   background: var(--ds-surface);

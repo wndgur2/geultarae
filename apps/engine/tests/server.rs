@@ -271,6 +271,20 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     phone.turn("s2".into(), 1, 0.0);
     phone.follow("s3".into(), true).unwrap();
     assert_eq!(ids(&phone, Feed::Following), ["s3"]);
+    for (name, wrong) in [
+        ("ab", true),
+        ("a b", true),
+        ("가나다", true),
+        ("a_1", false),
+    ] {
+        assert_eq!(phone.wrong_name(name.into()), wrong, "{name}");
+    }
+    assert!(phone.wrong_password("가나다라마".into()));
+    assert!(!phone.wrong_password("가나다라마바".into()));
+    // The server draws the same lines.
+    for (name, password) in [("ab", password()), ("a_1", "12345".into())] {
+        assert!(phone.sign_up(name.into(), password, true).is_err());
+    }
     let refused = phone.sign_up("reader".into(), password(), false);
     assert!(matches!(
         refused,

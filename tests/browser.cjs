@@ -186,8 +186,33 @@ const { chromium } = require("playwright-core"),
     assert.ok(await p.isVisible("#panel"), "Drag out of a field keeps login");
     await p.mouse.click(10, 10);
     await p.waitForSelector("#panel", { state: "hidden" });
+    const url = p.url();
+    await p.waitForFunction(() => !history.state?.panel);
+    await click("#account");
+    await p.goBack();
+    await p.waitForSelector("#panel", { state: "hidden" });
+    assert.equal(p.url(), url, "Back closes the panel and stays on the page");
     await click("#publish");
     await btn("회원가입");
+    const height = () =>
+      p.evaluate(() => document.querySelector("#panel").scrollHeight);
+    const before = await height();
+    await fill("#panel [name=name]", "a!");
+    await fill("[name=password]", "12345");
+    await btn("회원가입");
+    assert.match(await p.innerText("#field-name-error"), /3~32자/);
+    assert.match(await p.innerText("#field-password-error"), /6자 이상/);
+    assert.equal(await height(), before, "Errors move nothing");
+    await fill("#panel [name=name]", name);
+    assert.equal(await p.textContent("#field-name-error"), "");
+    await fill("[name=password]", password);
+    await btn("회원가입");
+    assert.equal(
+      await p.evaluate(() => document.activeElement.type),
+      "checkbox",
+      "A missing consent gets the focus",
+    );
+    assert.equal(await height(), before, "Missing consents move nothing");
     await fill("#panel input[name=name]", name);
     await fill("[name=password]", password);
     for (const box of await p.locator("#panel input[type=checkbox]").all())
@@ -199,6 +224,9 @@ const { chromium } = require("playwright-core"),
     await p.mouse.click(10, 10);
     await p.waitForTimeout(300);
     assert.ok(await p.isVisible("#panel"), "Recovery code stays open");
+    await p.goBack();
+    await p.waitForFunction(() => history.state?.panel);
+    assert.ok(await p.isVisible("#panel code"), "Back keeps the code open");
     await btn("보관했어요");
     const pdfPage = await b.newPage();
     await pdfPage.setContent(

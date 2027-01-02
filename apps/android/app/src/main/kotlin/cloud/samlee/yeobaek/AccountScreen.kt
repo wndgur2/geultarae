@@ -129,12 +129,17 @@ private fun SignedOut(
     var isOldEnough by rememberSaveable { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(false) }
     val consents = isOldEnough && agreed
+    var tried by rememberSaveable { mutableStateOf(false) }
+    val wrongName = tried && model.engine.wrongName(name)
+    val wrongPassword = tried && model.engine.wrongPassword(password)
 
     Text("다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.")
     OutlinedTextField(
         name, { name = it },
         Modifier.fillMaxWidth().testTag("name").semantics { contentType = ContentType.Username },
-        label = { Text("아이디 · 영문, 숫자, 밑줄 3~32자") },
+        // A rule in the label takes no extra line, so nothing moves.
+        label = { Text("아이디" + if (wrongName) " · 영문, 숫자, 밑줄 3~32자" else "") },
+        isError = wrongName,
         singleLine = true,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Ascii),
     )
@@ -145,18 +150,25 @@ private fun SignedOut(
         )
     }
     val new = mode != Mode.LOG_IN
-    Password(password, if (new) "새 비밀번호 · 6자 이상" else "비밀번호", new) { password = it }
+    val label = if (mode == Mode.RECOVER) "새 비밀번호" else "비밀번호"
+    Password(password, label + if (wrongPassword) " · 6자 이상" else "", new, wrongPassword) {
+        password = it
+    }
     if (mode == Mode.SIGN_UP) {
-        Consent("만 14세 이상이에요.", isOldEnough) { isOldEnough = it }
-        Consent("이용약관에 동의해요.", agreed) { agreed = it }
-        Text(
-            "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. 아래 개인정보 처리방침에서 자세히 볼 수 있어요.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(Modifier.padding(top = 6.dp)) {
+            Consent("만 14세 이상이에요.", isOldEnough) { isOldEnough = it }
+            Consent("이용약관에 동의해요.", agreed) { agreed = it }
+            Text(
+                "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. 아래 개인정보 처리방침에서 자세히 볼 수 있어요.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     val ready = name.isNotBlank() && password.isNotEmpty() && (mode != Mode.SIGN_UP || consents)
     Submit(mode.title, ready) {
+        tried = true
+        if (model.engine.wrongName(name) || model.engine.wrongPassword(password)) return@Submit null
         var recovery: String? = null
         val failure = attempt {
             when (mode) {
@@ -224,7 +236,7 @@ private fun SignedIn(
     Submit("로그아웃", tag = "log-out") { leave { model.engine.logOut() } }
     if (deletes) {
         Text("$name 계정과 모든 출판물, 저장한 글 목록, 활동 기록을 삭제합니다. 되돌릴 수 없어요.")
-        Password(password, "비밀번호", false) { password = it }
+        Password(password, "비밀번호", false, false) { password = it }
         Submit("영구 삭제", password.isNotEmpty(), MaterialTheme.colorScheme.error) {
             leave { model.engine.deleteAccount(password) }
         }
@@ -234,13 +246,20 @@ private fun SignedIn(
 }
 
 @Composable
-private fun Password(value: String, label: String, new: Boolean, change: (String) -> Unit) {
+private fun Password(
+    value: String,
+    label: String,
+    new: Boolean,
+    wrong: Boolean,
+    change: (String) -> Unit,
+) {
     OutlinedTextField(
         value, change,
         Modifier.fillMaxWidth().testTag("password").semantics {
             contentType = if (new) ContentType.NewPassword else ContentType.Password
         },
         label = { Text(label) },
+        isError = wrong,
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

@@ -106,12 +106,14 @@ class ReadingTest {
     fun signingUpNeedsBothConsents() {
         screen.onNodeWithTag("account").performClick()
         screen.onNodeWithText("회원가입").performClick()
-        screen.onNodeWithTag("name").performTextInput("reader")
+        screen.onNodeWithTag("name").performTextInput("r!")
         screen.onNodeWithTag("password").performTextInput("only-for-tests")
         screen.onNodeWithTag("만 14세 이상이에요.").performScrollTo().performClick()
         screen.onNodeWithTag("submit").assertIsNotEnabled()
         screen.onNodeWithTag("이용약관에 동의해요.").performScrollTo().performClick()
         screen.onNodeWithTag("submit").assertIsEnabled()
+        screen.onNodeWithTag("submit").performScrollTo().performClick()
+        screen.onNodeWithText("아이디 · 영문, 숫자, 밑줄 3~32자").assertExists()
         screen.capture("signup")
     }
 
