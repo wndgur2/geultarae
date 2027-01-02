@@ -25,8 +25,8 @@ pub fn auth(
         return Err("아이디는 영문, 숫자, 밑줄로 3~32자를 입력하세요.".into());
     }
     let pw = v["password"].as_str().unwrap_or("");
-    if pw.chars().count() < 12 || pw.len() > 256 {
-        return Err("비밀번호를 12자 이상 입력하세요.".into());
+    if pw.chars().count() < 6 || pw.len() > 256 {
+        return Err("비밀번호를 6자 이상 입력하세요.".into());
     }
     let failed = || Failure(401, "아이디와 인증 정보를 확인해 주세요.".into());
     if key == "signup" && v["agreed"] != true {
