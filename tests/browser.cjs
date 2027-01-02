@@ -194,16 +194,25 @@ const { chromium } = require("playwright-core"),
     assert.equal(p.url(), url, "Back closes the panel and stays on the page");
     await click("#publish");
     await btn("회원가입");
+    const height = () =>
+      p.evaluate(() => document.querySelector("#panel").scrollHeight);
+    const before = await height();
     await fill("#panel [name=name]", "a!");
     await fill("[name=password]", "12345");
     await btn("회원가입");
     assert.match(await p.innerText("#field-name-error"), /3~32자/);
     assert.match(await p.innerText("#field-password-error"), /6자 이상/);
+    assert.equal(await height(), before, "Errors move nothing");
     await fill("#panel [name=name]", name);
     assert.equal(await p.textContent("#field-name-error"), "");
     await fill("[name=password]", password);
     await btn("회원가입");
-    assert.match(await p.innerText("#panel form > .error"), /만 14세/);
+    assert.equal(
+      await p.evaluate(() => document.activeElement.type),
+      "checkbox",
+      "A missing consent gets the focus",
+    );
+    assert.equal(await height(), before, "Missing consents move nothing");
     await fill("#panel input[name=name]", name);
     await fill("[name=password]", password);
     for (const box of await p.locator("#panel input[type=checkbox]").all())

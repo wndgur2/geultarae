@@ -319,6 +319,24 @@ article h2 {
 #panelBody input {
   font-size: 16px;
 }
+#panelBody .ds-field {
+  grid-template-columns: 1fr auto;
+}
+#panelBody .ds-field .ds-input {
+  grid-column: 1 / -1;
+}
+#panelBody .ds-field .error,
+.tried .rights:has(:invalid)::after {
+  color: var(--ds-danger-ink);
+  font-size: var(--ds-text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.tried .rights:has(:invalid)::after {
+  content: "필수";
+  margin-left: auto;
+  text-box: trim-both cap alphabetic;
+}
 #panelBody [aria-invalid="true"] {
   border-color: var(--ds-danger);
 }

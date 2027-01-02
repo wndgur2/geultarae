@@ -1167,22 +1167,21 @@ function input(name, label, type = "text", auto = "off") {
   i.oninput = () => {
     if (err.textContent) check(i);
   };
-  wrap.append(title, i, err);
+  wrap.append(title, err, i);
   return wrap;
 }
 const rules = {
-  name: "영문, 숫자, 밑줄로 3~32자를 입력하세요.",
-  password: "6자 이상 입력하세요.",
+  name: "영문, 숫자, 밑줄 3~32자",
+  password: "6자 이상",
 };
-// Says under the field what is wrong with it, or clears that.
+// Says beside the label what is wrong with the field, or clears that. There it
+// takes no extra line, so nothing moves.
 function check(i) {
   // Browsers ignore minLength when a password manager fills the field.
   const ok =
     i.validity.valid &&
     (i.type !== "password" || i.value.length >= i.minLength);
-  $("#" + i.id + "-error").textContent = ok
-    ? ""
-    : rules[i.name] || "내용을 입력하세요.";
+  $("#" + i.id + "-error").textContent = ok ? "" : rules[i.name] || "필수 입력";
   i.setAttribute("aria-invalid", !ok);
   return ok;
 }
@@ -1203,8 +1202,7 @@ function submitForm(label, fn, danger = false) {
     err.textContent = "";
     const wrong = [...f.querySelectorAll(".ds-input")].filter((i) => !check(i)),
       unchecked = f.querySelector("[type=checkbox]:invalid");
-    if (!wrong.length && unchecked)
-      err.textContent = "만 14세 이상인지와 이용약관 동의를 확인해 주세요.";
+    f.classList.add("tried");
     if (wrong.length || unchecked) return (wrong[0] || unchecked).focus();
     submit.disabled = true;
     try {
@@ -1250,7 +1248,15 @@ function auth(mode = "login", publish = false) {
     signup = mode === "signup",
     title = login ? "로그인" : signup ? "회원가입" : "비밀번호 재설정";
   const f = submitForm(title, async (data) => {
-    const result = await api(mode, signup ? { ...data, agreed: true } : data);
+    let result;
+    try {
+      result = await api(mode, signup ? { ...data, agreed: true } : data);
+    } catch (e) {
+      if (!e.message.startsWith("이미 사용 중인 아이디")) throw e;
+      $("#field-name-error").textContent = "이미 사용 중이에요";
+      f.elements.name.setAttribute("aria-invalid", true);
+      return f.elements.name.focus();
+    }
     await identify();
     const done = () => {
       panel.close();

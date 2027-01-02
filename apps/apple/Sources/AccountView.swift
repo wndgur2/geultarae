@@ -7,6 +7,7 @@ struct AccountView: View {
   @State private var name = ""
   @State private var password = ""
   @State private var code = ""
+  @State private var tried = false
   @State private var isOldEnough = false
   @State private var agreed = false
   @State private var deletes = false
@@ -67,19 +68,25 @@ struct AccountView: View {
       Text("다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.")
     }
     Section {
-      TextField("아이디", text: $name)
-        .textContentType(.username)
-        .autocorrectionDisabled()
-        #if os(iOS)
-          .textInputAutocapitalization(.never)
-        #endif
-        .accessibilityIdentifier("name")
+      let wrongName = tried && model.engine.wrongName(name: name)
+      let wrongPassword = tried && model.engine.wrongPassword(password: password)
+      FieldRow(rule: wrongName ? "영문, 숫자, 밑줄 3~32자" : nil) {
+        TextField("아이디", text: $name)
+          .textContentType(.username)
+          .autocorrectionDisabled()
+          #if os(iOS)
+            .textInputAutocapitalization(.never)
+          #endif
+          .accessibilityIdentifier("name")
+      }
       if mode == .recover {
         TextField("복구 코드", text: $code).autocorrectionDisabled()
       }
-      SecureField(mode == .recover ? "새 비밀번호" : "비밀번호", text: $password)
-        .textContentType(mode == .logIn ? .password : .newPassword)
-        .accessibilityIdentifier("password")
+      FieldRow(rule: wrongPassword ? "6자 이상" : nil) {
+        SecureField(mode == .recover ? "새 비밀번호" : "비밀번호", text: $password)
+          .textContentType(mode == .logIn ? .password : .newPassword)
+          .accessibilityIdentifier("password")
+      }
       if mode == .signUp {
         Toggle("만 14세 이상이에요.", isOn: $isOldEnough)
           .accessibilityIdentifier("old-enough")
@@ -98,6 +105,10 @@ struct AccountView: View {
       SubmitButton(
         mode.rawValue, disabled: name.isEmpty || password.isEmpty || (mode == .signUp && !consents)
       ) {
+        tried = true
+        if model.engine.wrongName(name: name) || model.engine.wrongPassword(password: password) {
+          return
+        }
         let (mode, name, password, code) = (mode, name, password, code)
         let consents = self.consents
         let recovery: String? = try await model.work {
@@ -159,6 +170,21 @@ extension AttributedString {
   /// `Text` doesn't fill in addresses inside Markdown links.
   static func linked(_ markdown: String) -> AttributedString {
     (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+  }
+}
+
+/// Says at the end of the row what is wrong with the field, so that nothing moves.
+private struct FieldRow<Field: View>: View {
+  let rule: String?
+  @ViewBuilder let field: Field
+
+  var body: some View {
+    HStack {
+      field
+      if let rule {
+        Text(rule).font(.footnote).foregroundStyle(.red).lineLimit(1).fixedSize()
+      }
+    }
   }
 }
 
