@@ -36,12 +36,15 @@ struct AccountView: View {
       .formStyle(.grouped)
       .navigationTitle(recovery == nil ? model.account.name ?? mode.rawValue : "복구 코드")
       .navigationDestination(for: AuthorLink.self) { AuthorView(id: $0.id) }
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          // The code is shown only once, so leaving needs its own button.
-          if recovery == nil { Button("닫기") { dismiss() } }
+      #if os(macOS)
+        // A swipe closes the sheet on iOS. On a Mac only a button does, and Escape needs it.
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            // The code is shown only once, so leaving needs its own button.
+            if recovery == nil { Button("닫기") { dismiss() } }
+          }
         }
-      }
+      #endif
     }
     .tint(.brand)
     .frame(minWidth: 380, minHeight: 560)
@@ -64,7 +67,7 @@ struct AccountView: View {
       Text("다른 기기에서도 읽던 곳부터 이어 읽을 수 있어요.")
     }
     Section {
-      TextField("아이디 · 영문, 숫자, 밑줄 3~32자", text: $name)
+      TextField("아이디", text: $name)
         .textContentType(.username)
         .autocorrectionDisabled()
         #if os(iOS)
@@ -74,7 +77,7 @@ struct AccountView: View {
       if mode == .recover {
         TextField("복구 코드", text: $code).autocorrectionDisabled()
       }
-      SecureField(mode == .logIn ? "비밀번호" : "새 비밀번호 · 6자 이상", text: $password)
+      SecureField(mode == .recover ? "새 비밀번호" : "비밀번호", text: $password)
         .textContentType(mode == .logIn ? .password : .newPassword)
         .accessibilityIdentifier("password")
       if mode == .signUp {

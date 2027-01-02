@@ -134,7 +134,7 @@ private fun SignedOut(
     OutlinedTextField(
         name, { name = it },
         Modifier.fillMaxWidth().testTag("name").semantics { contentType = ContentType.Username },
-        label = { Text("아이디 · 영문, 숫자, 밑줄 3~32자") },
+        label = { Text("아이디") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Ascii),
     )
@@ -145,15 +145,17 @@ private fun SignedOut(
         )
     }
     val new = mode != Mode.LOG_IN
-    Password(password, if (new) "새 비밀번호 · 6자 이상" else "비밀번호", new) { password = it }
+    Password(password, if (mode == Mode.RECOVER) "새 비밀번호" else "비밀번호", new) { password = it }
     if (mode == Mode.SIGN_UP) {
-        Consent("만 14세 이상이에요.", isOldEnough) { isOldEnough = it }
-        Consent("이용약관에 동의해요.", agreed) { agreed = it }
-        Text(
-            "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. 아래 개인정보 처리방침에서 자세히 볼 수 있어요.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(Modifier.padding(top = 6.dp)) {
+            Consent("만 14세 이상이에요.", isOldEnough) { isOldEnough = it }
+            Consent("이용약관에 동의해요.", agreed) { agreed = it }
+            Text(
+                "가입하면 계정과 독서 기록을 일본에 있는 서버에 저장해요. 아래 개인정보 처리방침에서 자세히 볼 수 있어요.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     val ready = name.isNotBlank() && password.isNotEmpty() && (mode != Mode.SIGN_UP || consents)
     Submit(mode.title, ready) {

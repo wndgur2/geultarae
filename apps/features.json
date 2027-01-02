@@ -196,16 +196,16 @@
     "android": "\"신고 사유 · 500자 이내\""
   },
   "app.js input name": {
-    "apple": "\"아이디 · 영문, 숫자, 밑줄 3~32자\"",
-    "android": "\"아이디 · 영문, 숫자, 밑줄 3~32자\""
+    "apple": "\"아이디\"",
+    "android": "\"아이디\""
   },
   "app.js input code": {
     "apple": "\"복구 코드\"",
     "android": "\"복구 코드\""
   },
   "app.js input password": {
-    "apple": "\"새 비밀번호 · 6자 이상\"",
-    "android": "\"새 비밀번호 · 6자 이상\""
+    "apple": "\"새 비밀번호\"",
+    "android": "\"새 비밀번호\""
   },
   "app.js input confirm": {
     "webOnly": "앱은 로그인한 계정의 아이디를 보여 주고 비밀번호로만 확인합니다."
