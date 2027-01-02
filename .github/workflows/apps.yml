@@ -86,8 +86,10 @@ jobs:
     # A macOS minute is billed as ten, so drafts wait until they are ready to
     # merge. Run the workflow by hand to check a draft.
     if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
-    runs-on: macos-26
-    timeout-minutes: 45
+    # Set the repository variable APPLE_RUNNER to the label of a self-hosted Mac
+    # to build there. Without it, or on a fork, GitHub's runner is used.
+    runs-on: ${{ vars.APPLE_RUNNER || 'macos-26' }}
+    timeout-minutes: ${{ vars.APPLE_RUNNER && 90 || 45 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
