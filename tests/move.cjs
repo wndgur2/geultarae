@@ -7,7 +7,7 @@ const { chromium } = require("playwright-core"),
     executablePath: process.env.CHROME_PATH,
   });
   const from = "https://yeobaek.sam-lee.cloud",
-    to = "https://geultarae.sam-lee.cloud",
+    to = "https://geultarae.leejunghyeok.com",
     context = await browser.newContext(),
     requests = [];
   await context.route(/^https:/, async (r) => {
@@ -76,6 +76,13 @@ const { chromium } = require("playwright-core"),
     assert.equal(merged.s1, "[5,0]");
     assert.deepEqual(JSON.parse(merged.saved), ["s3", "s1"]);
     for (const key of ["s4", "font", "other"]) assert(!(key in merged), key);
+
+    // geultarae.sam-lee.cloud sends all it has, its own "moved" mark included.
+    await fill(to, {});
+    await p.goto(link({ ...books, moved: "1" }) + "#read/s1");
+    await p.waitForSelector("#reader[open]");
+    assert.equal((await kept()).saved, books.saved);
+    assert.equal(new URL(p.url()).hash, "#read/s1");
 
     // Nothing stored, nothing added to the address.
     await fill(from, {});
