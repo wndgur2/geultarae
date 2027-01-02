@@ -172,7 +172,12 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 
     let db = server.dir.join("server/yeobaek.sqlite3");
     let hide = format!("UPDATE books SET visible=0 WHERE id='{id}'");
-    let status = Command::new("sqlite3").arg(db).arg(hide).status().unwrap();
+    let status = Command::new("sqlite3")
+        .args(["-cmd", ".timeout 5000"])
+        .arg(db)
+        .arg(hide)
+        .status()
+        .unwrap();
     assert!(status.success());
     server.start();
     let missing = phone.clone().open(id.clone());
@@ -186,7 +191,12 @@ fn opening_a_book_counts_one_view_a_day_and_shows_from_a_hundred() {
     let id = publish(&server, "author");
     let sql = |sql: String| {
         let db = server.dir.join("server/yeobaek.sqlite3");
-        let output = Command::new("sqlite3").arg(db).arg(sql).output().unwrap();
+        let output = Command::new("sqlite3")
+            .args(["-cmd", ".timeout 5000"])
+            .arg(db)
+            .arg(sql)
+            .output()
+            .unwrap();
         assert!(output.status.success());
         String::from_utf8(output.stdout).unwrap().trim().to_owned()
     };
@@ -524,7 +534,12 @@ fn reports_are_moderated_and_appealed() {
     // Connections are made in a browser, so this one is put there by hand.
     let db = server.dir.join("server/yeobaek.sqlite3");
     let grant = "INSERT INTO grants VALUES('c1','author','client','','claude.ai','t',1,'a','r',NULL,9999999999)";
-    let status = Command::new("sqlite3").arg(db).arg(grant).status().unwrap();
+    let status = Command::new("sqlite3")
+        .args(["-cmd", ".timeout 5000"])
+        .arg(db)
+        .arg(grant)
+        .status()
+        .unwrap();
     assert!(status.success());
     let apps = author.desk().unwrap().connections;
     assert_eq!(
