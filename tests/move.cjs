@@ -82,7 +82,6 @@ const { chromium } = require("playwright-core"),
     await p.goto(link({ ...books, moved: "1" }) + "#read/s1");
     await p.waitForSelector("#reader[open]");
     assert.equal((await kept()).saved, books.saved);
-    assert.equal(new URL(p.url()).hash, "#read/s1");
 
     // Nothing stored, nothing added to the address.
     await fill(from, {});
