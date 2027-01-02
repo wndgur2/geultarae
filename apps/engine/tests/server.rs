@@ -7,7 +7,10 @@ use std::{
     net::TcpListener,
     path::{Path, PathBuf},
     process::{Child, Command},
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU16, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 use yeobaek_engine::{
@@ -52,11 +55,15 @@ impl Server {
         let dir = std::env::temp_dir().join(format!("yeobaek-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        // Ports that the system hands out could go to another test or its
+        // connections before this server takes them, so count up below those.
+        static NEXT: AtomicU16 = AtomicU16::new(21000);
+        let port = loop {
+            let port = NEXT.fetch_add(1, Ordering::Relaxed);
+            if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+                break port;
+            }
+        };
         let mut server = Self {
             dir,
             port,
@@ -79,7 +86,9 @@ impl Server {
                 .spawn()
                 .expect("build the server first"),
         );
+        let child = self.child.as_mut().unwrap();
         wait("server start", || {
+            assert!(child.try_wait().unwrap().is_none(), "The server stopped");
             std::net::TcpStream::connect(("127.0.0.1", self.port)).is_ok()
         });
     }
