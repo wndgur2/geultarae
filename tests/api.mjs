@@ -28,6 +28,9 @@ const author = await signup("author"),
   reader = await signup("reader"),
   admin = await signup("operator");
 await call("signup", "", { name: "too_young", password }, 400);
+// Six characters are long enough to be checked against the account; five are not.
+await call("login", "", { name: "author", password: "가".repeat(5) }, 400);
+await call("login", "", { name: "author", password: "가".repeat(6) }, 401);
 execFileSync(exe, ["--admin", "operator"]);
 for (const name of ["terms", "privacy", "copyright"]) {
   const html = await (await fetch(`${base}/${name}.html`)).text();

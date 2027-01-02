@@ -1129,7 +1129,7 @@ function input(name, label, type = "text", auto = "off") {
     i.rows = 4;
   }
   if (type === "password") {
-    i.minLength = 12;
+    i.minLength = 6;
     i.maxLength = 128;
   }
   if (name === "name") {
@@ -1234,7 +1234,7 @@ function auth(mode = "login", publish = false) {
     ...(mode === "recover" ? [input("code", "복구 코드")] : []),
     input(
       "password",
-      login ? "비밀번호" : "새 비밀번호 · 12자 이상",
+      login ? "비밀번호" : "새 비밀번호 · 6자 이상",
       "password",
       login ? "current-password" : "new-password",
     ),
