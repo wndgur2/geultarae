@@ -1253,6 +1253,8 @@ function auth(mode = "login", publish = false) {
       result = await api(mode, signup ? { ...data, agreed: true } : data);
     } catch (e) {
       if (!e.message.startsWith("이미 사용 중인 아이디")) throw e;
+      // The field can change before the answer comes.
+      if (f.elements.name.value !== data.name) return;
       $("#field-name-error").textContent = "이미 사용 중이에요";
       f.elements.name.setAttribute("aria-invalid", true);
       return f.elements.name.focus();

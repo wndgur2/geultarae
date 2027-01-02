@@ -177,15 +177,17 @@ private fun SignedOut(
         tried = true
         if (model.engine.wrongName(name) || model.engine.wrongPassword(password)) return@Submit null
         var recovery: String? = null
+        // The field can change before the answer comes.
+        val sent = name
         val failure = attempt {
             when (mode) {
                 Mode.LOG_IN -> model.engine.logIn(name, password)
-                Mode.SIGN_UP -> recovery = model.engine.signUp(name, password, consents)
+                Mode.SIGN_UP -> recovery = model.engine.signUp(sent, password, consents)
                 Mode.RECOVER -> recovery = model.engine.recover(name, code, password)
             }
         }
         if (failure != null && model.engine.nameTaken(failure)) {
-            taken = name
+            taken = sent
             return@Submit null
         }
         if (failure == null) {

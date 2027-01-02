@@ -219,6 +219,17 @@ const { chromium } = require("playwright-core"),
       await box.check();
     await btn("회원가입");
     await p.waitForSelector("#panel code");
+    const second = await b.newPage();
+    await second.goto(host);
+    await second.click("#account");
+    await second.click("#panel button:text-is('회원가입')");
+    await second.fill("#panel [name=name]", name);
+    await second.fill("#panel [name=password]", password);
+    for (const box of await second.locator("#panel input[type=checkbox]").all())
+      await box.check();
+    await second.click("#panel form button");
+    await second.waitForSelector("#field-name-error:has-text('이미 사용 중')");
+    await second.close();
     const code = await p.innerText("#panel code");
     assert.equal(code.length, 32);
     await p.mouse.click(10, 10);
