@@ -7,7 +7,10 @@ use std::{
     net::TcpListener,
     path::{Path, PathBuf},
     process::{Child, Command},
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU16, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 use yeobaek_engine::{
@@ -29,6 +32,19 @@ fn wait(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// Changes the database by hand. A running server may be writing, so this waits as it does.
+fn sqlite(server: &Server, sql: &str) -> String {
+    let output = Command::new("sqlite3")
+        .args(["-cmd", ".timeout 5000"])
+        .arg(server.dir.join("server/yeobaek.sqlite3"))
+        .arg(sql)
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{error}");
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
 struct Server {
     dir: PathBuf,
     port: u16,
@@ -39,11 +55,15 @@ impl Server {
         let dir = std::env::temp_dir().join(format!("yeobaek-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        // Ports that the system hands out could go to another test or its
+        // connections before this server takes them, so count up below those.
+        static NEXT: AtomicU16 = AtomicU16::new(21000);
+        let port = loop {
+            let port = NEXT.fetch_add(1, Ordering::Relaxed);
+            if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+                break port;
+            }
+        };
         let mut server = Self {
             dir,
             port,
@@ -66,7 +86,9 @@ impl Server {
                 .spawn()
                 .expect("build the server first"),
         );
+        let child = self.child.as_mut().unwrap();
         wait("server start", || {
+            assert!(child.try_wait().unwrap().is_none(), "The server stopped");
             std::net::TcpStream::connect(("127.0.0.1", self.port)).is_ok()
         });
     }
@@ -170,10 +192,8 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
     let new = server.device("new");
     assert!(matches!(new.open(id.clone()), Err(EngineError::Offline)));
 
-    let db = server.dir.join("server/yeobaek.sqlite3");
     let hide = format!("UPDATE books SET visible=0 WHERE id='{id}'");
-    let status = Command::new("sqlite3").arg(db).arg(hide).status().unwrap();
-    assert!(status.success());
+    sqlite(&server, &hide);
     server.start();
     let missing = phone.clone().open(id.clone());
     assert!(matches!(missing, Err(EngineError::Missing)));
@@ -184,12 +204,7 @@ fn opened_book_stays_readable_offline_until_withdrawn() {
 fn opening_a_book_counts_one_view_a_day_and_shows_from_a_hundred() {
     let server = Server::new("views");
     let id = publish(&server, "author");
-    let sql = |sql: String| {
-        let db = server.dir.join("server/yeobaek.sqlite3");
-        let output = Command::new("sqlite3").arg(db).arg(sql).output().unwrap();
-        assert!(output.status.success());
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    };
+    let sql = |sql: String| sqlite(&server, &sql);
     let stored = |id: &str| sql(format!("SELECT n FROM views WHERE book='{id}'"));
     sql(format!("INSERT INTO views VALUES('{id}',98)"));
     let (phone, mac) = (server.device("phone"), server.device("mac"));
@@ -301,6 +316,10 @@ fn accounts_keep_apart_and_leave_nothing_behind() {
     assert!(!server.dir.join("phone/session").exists());
     assert!(!server.dir.join("phone/shelves/reader.json").exists());
 
+    let taken = phone
+        .sign_up("reader".into(), password(), true)
+        .unwrap_err();
+    assert!(phone.name_taken(taken.to_string()), "{taken}");
     let wrong = phone.log_in("reader".into(), "not-the-password".into());
     assert_eq!(
         wrong.unwrap_err().to_string(),
@@ -536,10 +555,8 @@ fn reports_are_moderated_and_appealed() {
     assert!(author.desk().unwrap().books[0].visible);
 
     // Connections are made in a browser, so this one is put there by hand.
-    let db = server.dir.join("server/yeobaek.sqlite3");
     let grant = "INSERT INTO grants VALUES('c1','author','client','','claude.ai','t',1,'a','r',NULL,9999999999)";
-    let status = Command::new("sqlite3").arg(db).arg(grant).status().unwrap();
-    assert!(status.success());
+    sqlite(&server, grant);
     let apps = author.desk().unwrap().connections;
     assert_eq!(
         (apps[0].name.as_str(), apps[0].host.as_str()),
